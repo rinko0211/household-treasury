@@ -1,5 +1,6 @@
 (() => {
-  const fmtYen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(Number(n)||0);
+  const yenFormatter = new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0});
+  const fmtYen = n => yenFormatter.format(Number(n)||0);
   const fmtSigned = n => `${Number(n)>=0?'+':''}${fmtYen(n)}`;
   const fmtShort = n => {
     const v=Math.abs(Number(n)||0),s=Number(n)<0?'-':'';
@@ -104,6 +105,7 @@
   }
 
   function renderCashflowChart(){
+    if(!document.getElementById('cashflow')?.classList.contains('active'))return;
     ensureCashflowChart();
     const model=buildModel();
     const tag=document.getElementById('cashflowChartHorizonV21');if(tag)tag.textContent=`${model.horizon}日予測`;
@@ -130,6 +132,7 @@
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshForNewDay()});
   window.addEventListener('focus',refreshForNewDay);
   setInterval(refreshForNewDay,60000);
+  window.addEventListener('treasury:pagechange',e=>{if(e.detail?.page==='cashflow')renderCashflowChart()});
   window.renderCashflowChartV21=renderCashflowChart;
   try{renderCashflowChart()}catch(e){console.error('cashflow chart v21',e)}
 })();

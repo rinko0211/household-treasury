@@ -47,3 +47,4 @@ jobs:
           node tests/header-actions-v180.test.cjs
           node tests/release-assets-contract-v194.test.cjs
           node tests/fast-header-import-v214.test.cjs
+          node tests/visible-charts-cache-v232.test.cjs

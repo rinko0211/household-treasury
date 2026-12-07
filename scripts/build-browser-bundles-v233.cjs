@@ -86,7 +86,7 @@ function transform(){
  assert.match(sw,/const CORE=\[/);
  sw=sw.replace('const CORE=[','const CORE=['+newUrls.map(x=>JSON.stringify(x)).join(',')+',');
  const baseline=originalSw.match(/const CACHE="([^"]+)";/)[1];
- const release='household-treasury-v234-bundles-'+hash(html+loader+originalSw);
+ const release='household-treasury-v235-bundles-'+hash(html+loader+originalSw);
  sw=sw.replace(/const CACHE="[^"]+";/,'const CACHE="'+release+'";')
       .replace(/const LEGACY_CACHE="[^"]+";/,'const LEGACY_CACHE="'+baseline+'";');
  // Published bundle releases have hash-based names. Find the actual previous

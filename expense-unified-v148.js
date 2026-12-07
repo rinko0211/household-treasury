@@ -364,6 +364,22 @@ function yearValuesHtml(st){
     ['年間の利用日基準消費（旧台帳）',annual.spentActual]]
    .map(x=>'<div class="hub-totals"><span>'+x[0]+'</span><b>'+yen(x[1])+'</b></div>').join('');
 }
+function reviewRowsHtml(flags,st){
+ return orderDetailsByUsageDay(flags).slice(0,100).map(r=>{
+       const detail=rowDetails(r,st),reasons=reviewReasons(r,st);
+       return '<div class="hub-review-item" data-hub-review-item="1">'+
+         '<div class="hub-detailrow"><div class="hub-merchant">'+
+         '<b>'+esc(r.label)+'</b>'+
+         '<div class="hub-muted">'+esc(r.date||'日付未確定')+' ・ '+esc(r.source||'')+
+         ' ・ '+esc(r.spendingClass==='SPECIAL'?'特別費':'通常費')+'</div>'+
+         '<div class="hub-review-reason">'+reasons.map(reason=>'<span>'+esc(reason)+'</span>').join('')+'</div>'+
+         (detail.editKind&&detail.editId?
+           '<button type="button" class="hub-edit" data-hub-edit="'+esc(detail.editKind)+
+             '" data-hub-editid="'+esc(detail.editId)+'">この明細を確認・編集</button>':
+           '<span class="hub-muted">この明細の編集元を特定できませんでした</span>')+
+         '</div><b class="hub-amt">'+yen(r.amount)+'</b></div></div>';
+     }).join('');
+}
 function render(){
  if(!mount())return false;
  const priorReview=$('hubReviewV157');if(priorReview)reviewOpen=!!priorReview.open;
@@ -420,6 +436,11 @@ function render(){
  (cycle==='payday'?'給与サイクル':'暦月')+
  (usage.auditCycle&&economic?' ・ 監査サイクル明示帰属を適用':'')+'</p></div>';
  html+='<div class="hub-card">'+
+ '<div class="hub-overview">'+
+ '<div class="hub-totals"><span>'+(economic?'支出・資金用途合計':'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
+ '<div class="hub-totals hub-balance"><span>'+(economic?'収支':'確認済み入金との差（口座移動を含む）')+'</span>'+
+ '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>'+
+ '</div>'+
  '<div class="hub-muted">'+(economic?'実際に購入・使用した金額と、消費ではないローン・投資拠出を分離':'銀行口座から実際に出金された金額。消費・生活費の統計ではありません')+'</div>'+
  '<div class="hub-totals"><span>確認済み収入</span><b>'+yen(income)+'</b></div>'+
  '<div class="hub-tablehead"><span>'+ (economic?'消費・資金用途':'銀行引落・資金移動') +'</span><span>金額</span></div>';
@@ -436,10 +457,7 @@ function render(){
    if(expanded)html+=detailPanel(b,st);
  }
  if(economic)html+='<div class="hub-totals"><span>消費・購入額（個人費を含む）</span><b>'+yen(consumption)+'</b></div>';
- html+='<div class="hub-totals"><span>'+(economic?'支出・資金用途合計':'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
- '<div class="hub-totals"><span>'+(economic?'収支':'確認済み入金との差（口座移動を含む）')+'</span>'+
- '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>'+
- '<div style="margin-top:20px;display:flex;justify-content:space-between;gap:10px;align-items:end"><b>'+
+ html+= '<div style="margin-top:20px;display:flex;justify-content:space-between;gap:10px;align-items:end"><b>'+
  (economic?(income>0?'確認済み収入に対する資金用途':'支出構成比（収入未計上のため総支出を100%）'):
    '確認済み入金に対する口座流出（消費率ではない）')+
  '</b><span class="hub-big">'+(ratio===null?'—':ratio.toFixed(1)+'%')+'</span></div>'+
@@ -465,20 +483,7 @@ function render(){
    html+='<details class="hub-note" id="hubReviewV157"'+(reviewOpen?' open':'')+'><summary style="cursor:pointer;font-weight:700">'+
      '要確認：'+usage.reviewCount+'件（支出への追加加算なし）</summary>'+
      '<p class="hub-muted">これらは支出に計上済みであり、別途加算しません。理由を確認し、下の「この明細を確認・編集」から確定してください。保存後も残る場合は固定・変動の個別指定やチャージ判定をご確認ください。</p>'+
-     orderDetailsByUsageDay(usage.flags).slice(0,100).map(r=>{
-       const detail=rowDetails(r,st),reasons=reviewReasons(r,st);
-       return '<div class="hub-review-item" data-hub-review-item="1">'+
-         '<div class="hub-detailrow"><div class="hub-merchant">'+
-         '<b>'+esc(r.label)+'</b>'+
-         '<div class="hub-muted">'+esc(r.date||'日付未確定')+' ・ '+esc(r.source||'')+
-         ' ・ '+esc(r.spendingClass==='SPECIAL'?'特別費':'通常費')+'</div>'+
-         '<div class="hub-review-reason">'+reasons.map(reason=>'<span>'+esc(reason)+'</span>').join('')+'</div>'+
-         (detail.editKind&&detail.editId?
-           '<button type="button" class="hub-edit" data-hub-edit="'+esc(detail.editKind)+
-             '" data-hub-editid="'+esc(detail.editId)+'">この明細を確認・編集</button>':
-           '<span class="hub-muted">この明細の編集元を特定できませんでした</span>')+
-         '</div><b class="hub-amt">'+yen(r.amount)+'</b></div></div>';
-     }).join('')+'</details>';
+     '<div id="hubReviewRowsV235">'+(reviewOpen?reviewRowsHtml(usage.flags,st):'')+'</div></details>';
  }
  const previousPdf=window.householdManualExpenseDeleteV192?.legacyExcludedPdf?.(st)||[];
  if(previousPdf.length)html+='<details class="hub-card" id="hubLegacyPdfRecoveryV192">'+
@@ -534,7 +539,7 @@ function render(){
    '<summary style="cursor:pointer;font-weight:750">年間の収支を見る（'+esc(month.slice(0,4))+'年）</summary>'+
    '<div id="hubAnnualValuesV213">'+(annualOpen?yearValuesHtml(st):'<p class="hub-muted">開くと年間の支出・収入を計算します。</p>')+'</div></details>';
  root.innerHTML=html;
- bind(root);
+ bind(root,usage.flags,st);
  return true;
 }
 // Replace just the expanded drilldown on category/subcategory taps. This
@@ -575,7 +580,7 @@ function bindDrilldown(container){
    else window.alert?.('明細編集機能の読み込みが完了していません。再読み込みしてください。');
  }));
 }
-function bind(root){
+function bind(root,reviewFlags=[],reviewState=null){
  const annually=$('hubAnnualV148');if(annually)annually.addEventListener('toggle',()=>{
    const opened=annually.open;const wasOpen=annualOpen;annualOpen=opened;
    if(opened&&!wasOpen){
@@ -583,7 +588,15 @@ function bind(root){
      if(values)values.innerHTML=yearValuesHtml(currentDetailState||stateNow());
    }
  });
- const review=$('hubReviewV157');if(review)review.addEventListener('toggle',()=>{reviewOpen=review.open});
+ const review=$('hubReviewV157');
+ if(review)review.addEventListener('toggle',()=>{
+   reviewOpen=review.open;
+   const rows=review.querySelector?.('#hubReviewRowsV235');
+   if(reviewOpen&&rows&&!rows.innerHTML){
+     rows.innerHTML=reviewRowsHtml(reviewFlags,reviewState||stateNow());
+     bindDrilldown(rows);
+   }
+ });
  root.querySelectorAll('[data-hub-cycle]').forEach(btn=>btn.addEventListener('click',()=>{
    if(cycle===btn.dataset.hubCycle)return;
    cycle=btn.dataset.hubCycle;openBucket='';openCategory='';openSubcategory='';render();

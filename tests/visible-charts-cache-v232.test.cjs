@@ -17,7 +17,7 @@ const handlers={},deleted=[],copied=[],network=[];
 const oldName='household-treasury-v230-salary-rollforward-family-color';
 const newName='household-treasury-v232-visible-charts-cache-reuse';
 const scope='https://example.test/app/';
-const oldAsset=scope+'expense-unified-v148.js?v=213';
+const oldAsset=scope+'treasury-ledger-v145.js?v=153';
 const response=()=>({ok:true,clone:response});
 const oldCache=new Map([[oldAsset,response()]]),current=new Map();
 const caches={keys:async()=>[oldName,newName,'household-treasury-v229-old','unrelated-cache'],

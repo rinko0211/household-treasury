@@ -8,7 +8,12 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex').slice(0,20);
 const groups=[
  {id:'startup',kind:'html',files:['import-history-hotfix.js','event-yucho-v13.js','adhoc-events-v15.js','bank-chart-v20.js','cashflow-chart-v21.js']},
  {id:'ledger',kind:'html',files:['treasury-ledger-v145.js','expense-nature-rules-v152.js','purchase-usage-ledger-v157.js','personal-ledger-v186.js','manual-expense-delete-v192.js','expense-unified-v148.js','verified-correction-patch-v149.js','cycle-audit-reconciliation-v153.js','payment-reclass-patch-v159.js','repair-import-unified-v161.js','private-ledger-repair-v199.js','family-share-owner-v160.js']},
- {id:'imports',kind:'loader',files:['handoff-audit-readonly-v141.js','dcard-csv-import-v140.js','mdc-pdf-delta-v144.js','mdc-cross-source-reconcile-v166.js','structured-expense-import-v168.js','cross-source-audit-v201.js','receipt-bundle-import-v202.js','simple-expense-import-v213.js','expense-budget-metrics-v203.js','wife-personal-reference-v205.js','import-postedit-v229.js']}
+ {id:'imports',kind:'loader',files:['handoff-audit-readonly-v141.js','dcard-csv-import-v140.js','mdc-pdf-delta-v144.js','mdc-cross-source-reconcile-v166.js','structured-expense-import-v168.js','cross-source-audit-v201.js','receipt-bundle-import-v202.js','simple-expense-import-v213.js','expense-budget-metrics-v203.js','wife-personal-reference-v205.js','import-postedit-v229.js']},
+ {"id":"master","kind":"loader","files":["storage-budget-v55.js","master-manager-v27.js","card-settings-unified-v77.js","import-engine-v28.js"]},
+ {"id":"assets","kind":"loader","files":["asset-snapshot-v85.js","asset-chart-v100.js","date-normalizer-v75.js","mobile-import-v73.js","mufg-import-integrity-v65.js","phase2-reconcile-ui-v29.js","reimbursement-v35.js"]},
+ {"id":"planning","kind":"loader","files":["planning-model-v79.js","planning-ui-v79.js","planning-model-v80.js","planning-ui-v80.js"]},
+ {"id":"transfers","kind":"loader","files":["account-transfer-v83.js","account-transfer-actions-v84.js","revolving-payoff-cap-v87.js","card-settings-stability-v88.js"]},
+ {"id":"reconcile","kind":"loader","files":["revolving-to-full-v97.js","cashflow-reconciliation-v102.js","cashflow-salary-canonical-v135.js","mdc-card-import-scope-v139.js"]}
 ];
 const loaderName='sync-state-sanitizer-v22.js';
 const quoteRe=s=>s.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&');
@@ -81,9 +86,26 @@ function transform(){
  assert.match(sw,/const CORE=\[/);
  sw=sw.replace('const CORE=[','const CORE=['+newUrls.map(x=>JSON.stringify(x)).join(',')+',');
  const baseline=originalSw.match(/const CACHE="([^"]+)";/)[1];
- const release='household-treasury-v233-bundles-'+hash(html+loader+originalSw);
+ const release='household-treasury-v234-bundles-'+hash(html+loader+originalSw);
  sw=sw.replace(/const CACHE="[^"]+";/,'const CACHE="'+release+'";')
       .replace(/const LEGACY_CACHE="[^"]+";/,'const LEGACY_CACHE="'+baseline+'";');
+ // Published bundle releases have hash-based names. Find the actual previous
+ // cache instead of assuming that the checked-in source SW was deployed.
+ // Limit retention to the newest two prior app caches; never touch other apps.
+ const oldActivate='self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("household-treasury-v")&&k!==CACHE&&k!==LEGACY_CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));';
+ assert.ok(sw.includes(oldActivate),'Review changed activation contract');
+ sw=sw.replace(oldActivate,`const priorCaches=async()=>(await caches.keys()).filter(k=>k.startsWith("household-treasury-v")&&k!==CACHE).reverse().slice(0,2);
+self.addEventListener("activate",e=>e.waitUntil((async()=>{
+ const keep=new Set([CACHE,...await priorCaches()]);
+ for(const k of await caches.keys())if(k.startsWith("household-treasury-v")&&!keep.has(k))await caches.delete(k);
+ await self.clients.claim();
+})()));`);
+ const oldLookup='const old=await caches.match(req,{cacheName:LEGACY_CACHE});\n            if(old&&old.ok)return remember(cache,old);';
+ assert.ok(sw.includes(oldLookup),'Review changed immutable lookup contract');
+ sw=sw.replace(oldLookup,`for(const cacheName of await priorCaches()){
+              const old=await caches.match(req,{cacheName});
+              if(old&&old.ok)return remember(cache,old);
+            }`);
  new vm.Script(sw,{filename:'sw.js'});
  for(const src of [html,loader])for(const match of src.matchAll(/\.\/[a-zA-Z0-9.-]+\.js\?v=\d+/g)){
    assert.ok(sw.includes(JSON.stringify(match[0])),'Missing published cache reference: '+match[0]);

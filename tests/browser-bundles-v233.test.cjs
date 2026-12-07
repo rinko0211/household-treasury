@@ -2,12 +2,13 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const {transform,bundle,groups}=require('../scripts/build-browser-bundles-v233.cjs');
 const result=transform(),again=transform();
-assert.equal(result.before-result.after,25);
+assert.equal(result.before-result.after,43);
+assert.equal(result.after,58);
 assert.equal(result.release,again.release);
 assert.deepEqual([...result.assets], [...again.assets]);
 for(const group of result.details){
  assert.ok(result.sw.includes(JSON.stringify(group.url)));
- const runtime=group.id==='imports'?result.loader:result.html;
+ const runtime=['startup','ledger'].includes(group.id)?result.html:result.loader;
  assert.ok(runtime.includes(group.url));
  for(const name of group.files)assert.ok(!runtime.includes('./'+name+'?v='));
 }
@@ -39,3 +40,22 @@ const context=vm.createContext({console:{error(){}},trace:[]});
 vm.runInContext(bundle(fixture,new Map([['a.js','(()=>{trace.push("first");throw Error("test")})();'],['b.js','(()=>{trace.push("second")})();']])),context);
 assert.equal(context.trace.join(','),'first,second');
 console.log('BROWSER_BUNDLE_REGRESSION_V233_PASS',result.before,result.after);
+
+// Exercise the actual generated worker across a content-hashed release update.
+(async()=>{
+ const handlers={},deleted=[],hits=[],network=[];
+ const old='household-treasury-v233-bundles-previous',older='household-treasury-v232-old',obsolete='household-treasury-v231-old';
+ const scope='https://example.test/app/',url=scope+result.details.find(x=>x.id==='ledger').url.slice(2);
+ const response=()=>({ok:true,clone:response});
+ const store=new Map();
+ const caches={keys:async()=>[obsolete,older,old,result.release,'unrelated-cache'],delete:async k=>{deleted.push(k)},open:async()=>({match:async req=>store.get(req.url),put:async(req,res)=>store.set(req.url,res)}),match:async(req,{cacheName})=>{hits.push(cacheName);return cacheName===old&&req.url===url?response():undefined}};
+ const worker=vm.createContext({self:{registration:{scope},clients:{claim:async()=>{}},addEventListener:(n,fn)=>handlers[n]=fn},caches,URL,location:{origin:'https://example.test'},fetch:async req=>{network.push(req.url);return response()},Response:{error:()=>({ok:false})}});
+ vm.runInContext(result.sw,worker);
+ let activation;handlers.activate({waitUntil:p=>activation=p});await activation;
+ assert.deepEqual(deleted,[obsolete]);
+ async function request(u,mode='cors'){let response;const pending=[];handlers.fetch({request:{url:u,method:'GET',mode},respondWith:p=>response=p,waitUntil:p=>pending.push(p)});await response;await Promise.all(pending)}
+ await request(url);assert.equal(network.length,0);assert.deepEqual(hits,[old]);
+ await request(scope+'not-in-release.js?v=233');assert.equal(network.length,1);assert.equal(hits.length,1);
+ await request(scope+'index.html','navigate');assert.equal(network.length,2);
+ console.log('BUNDLE_CACHE_UPGRADE_V234_PASS');
+})().catch(e=>{console.error(e);process.exitCode=1});

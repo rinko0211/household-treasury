@@ -47,6 +47,7 @@ class El{
  setAttribute(k,v){this.attributes[k]=v}
  addEventListener(name,fn){(this.evt[name]??=[]).push(fn)}
  click(){for(const fn of this.evt.click||[])fn({preventDefault(){},stopPropagation(){}})}
+ querySelector(sel){return sel.startsWith('#')?dom.get(sel.slice(1))||null:null}
  querySelectorAll(sel){
    if(!this.generated)return [];
    const m=sel.match(/\[data-hub-([a-z]+)\]/);
@@ -296,14 +297,20 @@ ok(/expense-unified-v148\.js\?v=\d+/.test(fs.readFileSync('index.html','utf8')),
  eq(now.consumption,old.consumption+1000,'Review warning counts only the underlying expense');
  ok(now.flags.some(x=>x.label==='電子マネーチャージ疑い'),
    'Topup flag included in review list without double counting');
+ const priorReview=dom.get('hubReviewV157');if(priorReview)priorReview.open=false;
  app.render();
- ok(root.innerHTML.includes('チャージ・資金移動の疑い'),
+ const review=dom.get('hubReviewV157'),reviewRows=dom.get('hubReviewRowsV235');
+ ok(!!review&&!!reviewRows,'Review disclosure and lazy host exist');
+ eq(reviewRows.innerHTML,'','Closed review does not generate row markup');
+ ok(!root.innerHTML.includes('チャージ・資金移動の疑い'),'Closed review does not render the expensive reason detail');
+ review.open=true;for(const fn of review.evt.toggle||[])fn();
+ ok(reviewRows.innerHTML.includes('チャージ・資金移動の疑い'),
    'Flagged topup clearly explains why confirmation is needed');
- ok(root.innerHTML.includes('固定・変動の分類未確定'),
+ ok(reviewRows.innerHTML.includes('固定・変動の分類未確定'),
    'Review shows unresolved cost-behavior reason');
- ok(root.innerHTML.includes('この明細を確認・編集'),
+ ok(reviewRows.innerHTML.includes('この明細を確認・編集'),
    'Review section gives a direct action, not just label and amount');
- const edit=root.querySelectorAll('[data-hub-edit]').find(x=>x.dataset.hubEditid==='topup-flag-demo');
+ const edit=reviewRows.querySelectorAll('[data-hub-edit]').find(x=>x.dataset.hubEditid==='topup-flag-demo');
  ok(!!edit,'Flagged original purchase has an editor button');
  edit.click();
  eq(events[events.length-1][0],'purchase','Review edit routes to purchase editor');
@@ -311,6 +318,7 @@ ok(/expense-unified-v148\.js\?v=\d+/.test(fs.readFileSync('index.html','utf8')),
  topup.economic_type='TRANSFER';topup.potential_prepaid_topup=false;topup.review_status='RESOLVED';
  const confirmed=window.householdUsageLedgerV157.calculate(state,'2026-10','payday');
  eq(confirmed.consumption,old.consumption,'Confirmed topup removes spending, not re-booked as another expense');
+ review.open=false;for(const fn of review.evt.toggle||[])fn();
  state.purchaseEvents.pop();
  app.render();
 }

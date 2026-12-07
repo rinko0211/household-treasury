@@ -12,7 +12,8 @@ assert.ok(code.includes('直下の「取込直後の明細を確認・編集」'
 assert.ok(css.includes('#simpleExpenseResultV220'));
 assert.ok(css.includes('overflow-wrap:anywhere'));
 assert.ok(css.includes('overflow-x:clip'));
-assert.ok(html.includes('ui-modern-v169.css?v=222'));
+const style=html.match(/\.\/ui-modern-v169\.css\?v=\d+/)?.[0];
+assert.ok(style&&sw.includes(style),'Current responsive stylesheet matches the offline manifest');
 assert.ok(html.includes('sync-state-sanitizer-v22.js?v=230'));
 assert.ok(loader.includes('simple-expense-import-v213.js?v=230'));
 assert.ok(sw.includes('./simple-expense-import-v213.js?v=230'));

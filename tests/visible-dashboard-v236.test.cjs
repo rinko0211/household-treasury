@@ -1,0 +1,31 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const nodes=new Map(),events={},tasks=new Map();let active='expenses',stateReads=0,forecasts=0,generations=0,serial=0;
+const create=id=>({id,style:{},hidden:false,innerHTML:'',textContent:'',classList:{contains:c=>c==='active'&&active===id},addEventListener(){},querySelector(){return null}});
+for(const id of ['dashboard','settings','expenses','dashboardPhase8V39','phase10FixedCardV41','phase10AnnualCardV41','phase10FlowCardV41','phase10FixedSummaryV41','phase10FixedRowsV41','p10AnnualSummaryV41','p10AnnualRowsV41','p10FlowNowV41','p10FlowRowsV41','dashboardDecisionV39','dashboardMonthV39','dashboardObligationsV39','dashboardUpcomingV39','dashboardAlertsV39'])nodes.set(id,create(id));
+const fixture={settings:{cash:100000},masters:{fixedExpenses:[],liabilities:[]},assets:{},events:[],cashTransactions:[],purchaseEvents:[]};
+const document={readyState:'loading',getElementById:id=>nodes.get(id)||null,querySelector:()=>null,addEventListener:(n,fn)=>(events['doc:'+n]??=[]).push(fn)};
+const window={getTreasuryStateRaw:()=>{stateReads++;return fixture},addEventListener:(n,fn)=>(events[n]??=[]).push(fn)};
+const context=vm.createContext({window,document,Intl,Date,console:{error:e=>{throw Error(String(e))}},setTimeout:fn=>{const id=++serial;tasks.set(id,fn);return id},clearTimeout:id=>tasks.delete(id),forecast:()=>{forecasts++;return {low:100000,rows:[],safeToSpend:10000}},generated:()=>{generations++;return []}});
+for(const p of ['cashflow-integration-v41.js','dashboard-v39.js'])vm.runInContext(fs.readFileSync(p,'utf8'),context);
+for(const fn of events['doc:DOMContentLoaded'])fn();
+assert.equal(stateReads,0,'unrelated tab startup does not read the ledger');
+assert.equal(forecasts,0);assert.equal(generations,0);
+function flush(){const list=[...tasks.values()];tasks.clear();list.forEach(fn=>fn())}
+function page(id){active=id;for(const fn of events['treasury:pagechange']||[])fn({detail:{page:id}});flush()}
+window.renderCashflowIntegrationV41();window.renderDashboardV39();
+assert.equal(stateReads,0,'external render call on hidden page is free of ledger reads');
+nodes.get('phase10FixedCardV41').style.display='none';nodes.get('phase10AnnualCardV41').style.display='none';
+page('settings');assert.equal(stateReads,0,'superseded hidden settings panels are not rendered');
+nodes.get('phase10FixedCardV41').style.display='';window.renderCashflowIntegrationV41();
+assert.equal(stateReads,1,'visible compatibility panel still renders');
+assert.match(nodes.get('phase10FixedRowsV41').innerHTML,/マスタはありません/);
+page('dashboard');
+assert.ok(forecasts>=3,'dashboard computes fresh forecasts upon navigation');
+assert.ok(generations>0);assert.match(nodes.get('p10FlowRowsV41').innerHTML,/実質余剰/);
+assert.match(nodes.get('dashboardDecisionV39').innerHTML,/現在現金/);
+const before=[stateReads,forecasts,generations];
+page('expenses');for(const fn of events.focus||[])fn();flush();
+assert.deepEqual([stateReads,forecasts,generations],before,'focus on expenses skips hidden computations');
+const flow=window.householdEffectiveFlowV41();assert.ok(Array.isArray(flow.rows)&&flow.rows.length===7,'public calculation remains available on all pages');
+console.log('VISIBLE_DASHBOARD_V236_PASS');

@@ -1,7 +1,8 @@
 (() => {
   const $=id=>document.getElementById(id);
   const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-  const yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(Number(n)||0);
+  const yenFormat=new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0});
+  const yen=n=>yenFormat.format(Number(n)||0);
   const stateNow=()=> (window.getTreasuryStateRaw||window.getTreasuryState)?.()||{};
   const iso=d=>{const x=new Date(d);return Number.isNaN(x.getTime())?'':`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};
   const todayIso=()=>iso(new Date());
@@ -172,9 +173,25 @@
   function ensureFlowUi(){if($('phase10FlowCardV41'))return;const grid=document.querySelector('#dashboard .grid');if(!grid)return;const card=document.createElement('div');card.id='phase10FlowCardV41';card.className='card full';card.innerHTML=`<div class="title">実質余裕フロー <span class="tag">Phase 10</span></div><div class="tiny" style="margin-bottom:10px">表面キャッシュフローから、年払いのために今月確保すべき積立を差し引きます。積立そのものは銀行残高からは減らしません。</div><div id="p10FlowNowV41" class="form"></div><div id="p10FlowRowsV41" style="margin-top:10px"></div>`;const p8=$('dashboardPhase8V39');if(p8&&p8.parentElement===grid)p8.after(card);else grid.prepend(card)}
   function renderFlow(){ensureFlowUi();const st=stateNow(),f=effectiveFlow(st,7),now=f.rows[0]||{income:0,outflow:0,cashFlow:0,reserveNeed:0,effective:0};$('p10FlowNowV41').innerHTML=[['今月これからの収入',now.income],['今月これからの支出',now.outflow],['表面余剰',now.cashFlow],['年払い積立',now.reserveNeed],['実質余剰',now.effective]].map(([k,v],i)=>`<div><span class="muted">${k}</span><b class="${i===4?(v>=0?'good':'bad'):''}" style="display:block;font-size:${i===4?'23':'19'}px;margin-top:5px">${yen(v)}</b></div>`).join('');$('p10FlowRowsV41').innerHTML=`<div class="table"><table style="min-width:560px"><thead><tr><th>月</th><th>収入</th><th>支出</th><th>表面CF</th><th>年払い積立</th><th>実質余剰</th></tr></thead><tbody>${f.rows.map((r,i)=>`<tr><td>${i===0?'今月残り':esc(r.ym)}</td><td class="good">${yen(r.income)}</td><td class="bad">${yen(r.outflow)}</td><td class="${r.cashFlow>=0?'good':'bad'}">${yen(r.cashFlow)}</td><td>${yen(r.reserveNeed)}</td><td class="${r.effective>=0?'good':'bad'}"><b>${yen(r.effective)}</b></td></tr>`).join('')}</tbody></table></div>`}
 
-  function relabelLegacy(){const rules=$('rules')?.closest('.card');if(rules){const t=rules.querySelector('.title');if(t)t.textContent='固定費ルール（互換用）';if(!rules.querySelector('[data-p10-legacy-note]')){const n=document.createElement('div');n.dataset.p10LegacyNote='1';n.className='tiny';n.style.marginBottom='8px';n.textContent='Phase 10では家計マスタが正本です。一致するルールは予測で二重計上しません。未移行・特殊ルールだけここに残します。';t?.after(n)}}}
+  function relabelLegacy(){const rules=$('rules')?.closest('.card');if(rules){const t=rules.querySelector('.title');if(t&&t.textContent!=='固定費ルール（互換用）')t.textContent='固定費ルール（互換用）';if(!rules.querySelector('[data-p10-legacy-note]')){const n=document.createElement('div');n.dataset.p10LegacyNote='1';n.className='tiny';n.style.marginBottom='8px';n.textContent='Phase 10では家計マスタが正本です。一致するルールは予測で二重計上しません。未移行・特殊ルールだけここに残します。';t?.after(n)}}}
+  // Keep compatibility mounts available to newer UI modules, but do not
+  // generate expensive form markup or forecasts for invisible pages/cards.
+  const activePage=id=>!!$(id)?.classList?.contains('active');
+  function visibleCard(id){
+    const card=$(id);
+    return !!card&&!card.hidden&&card.style?.display!=='none'&&!card.classList?.contains('hidden');
+  }
   function queue(){clearTimeout(timer);timer=setTimeout(renderAll,80)}
-  function renderAll(){try{renderFixed();renderAnnual();renderFlow();relabelLegacy()}catch(e){console.error('Phase10 render',e)}}
-  function boot(){renderAll();document.addEventListener('click',e=>{if(e.target.closest?.('[data-page="dashboard"],[data-page="settings"]'))setTimeout(renderAll,0)});window.addEventListener('focus',queue);const root=document.querySelector('main.app');if(root){observer=new MutationObserver(()=>{if(!$('phase10FlowCardV41')||!$('phase10AnnualCardV41'))queue()});observer.observe(root,{childList:true,subtree:true})}window.renderCashflowIntegrationV41=renderAll}
+  function renderAll(){
+    try{
+      ensureFixedUi();ensureAnnualUi();ensureFlowUi();relabelLegacy();
+      if(activePage('settings')){
+        if(visibleCard('phase10FixedCardV41'))renderFixed();
+        if(visibleCard('phase10AnnualCardV41'))renderAnnual();
+      }
+      if(activePage('dashboard')&&visibleCard('phase10FlowCardV41'))renderFlow();
+    }catch(e){console.error('Phase10 render',e)}
+  }
+  function boot(){renderAll();document.addEventListener('click',e=>{if(e.target.closest?.('[data-page="dashboard"],[data-page="settings"]'))setTimeout(renderAll,0)});window.addEventListener('focus',queue);window.addEventListener('treasury:pagechange',e=>{if(['dashboard','settings'].includes(e?.detail?.page))queue()});const root=document.querySelector('main.app');if(root){observer=new MutationObserver(()=>{if(!$('phase10FlowCardV41')||!$('phase10AnnualCardV41'))queue()});observer.observe(root,{childList:true,subtree:true})}window.renderCashflowIntegrationV41=renderAll}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else setTimeout(boot,0);
 })();

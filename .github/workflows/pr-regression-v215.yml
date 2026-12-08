@@ -50,3 +50,4 @@ jobs:
           node tests/visible-charts-cache-v232.test.cjs
           node tests/browser-bundles-v233.test.cjs
           node tests/ui-cleanup-v235.test.cjs
+          node tests/visible-dashboard-v236.test.cjs

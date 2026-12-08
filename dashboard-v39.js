@@ -2,7 +2,8 @@
   const CARD_ID='dashboardPhase8V39';
   const $=id=>document.getElementById(id);
   const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-  const yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(Number(n)||0);
+  const yenFormat=new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0});
+  const yen=n=>yenFormat.format(Number(n)||0);
   const stateNow=()=> (window.getTreasuryStateRaw||window.getTreasuryState)?.()||{};
   const iso=d=>{const x=new Date(d);return Number.isNaN(x.getTime())?'':`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};
   const todayIso=()=>iso(new Date());
@@ -101,10 +102,10 @@
     if($('kpiNet'))$('kpiNet').textContent=yen(totalNet(st));
   }
   function renderDashboard(){
-    if(!ensureUi())return;const st=stateNow(),f=forecastMetrics(st);renderDecision(st,f);renderMonth(st);renderObligations(st);renderUpcoming(st);renderAlerts(st,f);updateLegacy(st,f);
+    if(!ensureUi()||!$('dashboard')?.classList?.contains('active'))return;const st=stateNow(),f=forecastMetrics(st);renderDecision(st,f);renderMonth(st);renderObligations(st);renderUpcoming(st);renderAlerts(st,f);updateLegacy(st,f);
   }
-  function queue(){clearTimeout(timer);timer=setTimeout(renderDashboard,70)}
+  function queue(){clearTimeout(timer);if($('dashboard')?.classList?.contains('active'))timer=setTimeout(renderDashboard,70)}
   function observe(id){const el=$(id);if(!el)return;const o=new MutationObserver(queue);o.observe(el,{childList:true,subtree:true,characterData:true});observers.push(o)}
-  function boot(){ensureUi();renderDashboard();['kpiCash','eventsBody','assets','importResults'].forEach(observe);document.addEventListener('click',e=>{if(e.target.closest?.('[data-page="dashboard"]'))setTimeout(renderDashboard,0)});document.addEventListener('change',queue);window.addEventListener('focus',queue);window.renderDashboardV39=renderDashboard}
+  function boot(){ensureUi();renderDashboard();['kpiCash','eventsBody','assets','importResults'].forEach(observe);document.addEventListener('click',e=>{if(e.target.closest?.('[data-page="dashboard"]'))setTimeout(renderDashboard,0)});document.addEventListener('change',queue);window.addEventListener('focus',queue);window.addEventListener('treasury:pagechange',e=>{if(e?.detail?.page==='dashboard')queue()});window.renderDashboardV39=renderDashboard}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else setTimeout(boot,0);
 })();

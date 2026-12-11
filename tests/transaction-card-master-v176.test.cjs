@@ -107,7 +107,8 @@ assert.equal(st.purchaseEvents[2].card,'楽天カード');
 assert.equal(st.purchaseEvents[2].original_amount,1500);
 assert.equal(st.masters.cards.length,3,'Do not invent or change the registered masters');
 const d=st.masters.cards.find(x=>x.id==='card:d-1');
-const forecast=window.householdCardCycleV81.buildPlan(400);
+// Keep the December fixture inside the forecast window regardless of today's date.
+const forecast=window.householdCardCycleV81.buildPlan(400, '2026-12-01');
 assert.ok(forecast.rows.some(x=>x.card==='JALカード'&&x.known_purchase_total===2350),
  'PDF-origin and receipt linked to one master must contribute to the same predicted bill');
 assert.ok(forecast.rows.some(x=>x.card==='楽天カード'&&x.known_purchase_total===1500));

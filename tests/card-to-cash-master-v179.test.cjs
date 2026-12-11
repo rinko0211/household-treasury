@@ -123,7 +123,7 @@ linked.cardBillingLines=[{purchase_id:'receipt500',purchase_date:'2026-10-24',
 assert.throws(()=>api.plan(linked,req('receipt500','2026-10-24','温泉売店',500)),/確定したカード明細/);
 assert.throws(()=>api.plan(st,req('receipt500','not-a-date','温泉売店',500)),/利用日/);
 assert.throws(()=>api.plan(st,req('receipt500','2026-10-24','温泉売店',0)),/利用日/);
-const before=window.householdCardCycleV81.buildPlan(400);
+const before=window.householdCardCycleV81.buildPlan(400, '2026-12-01');
 assert.ok(before.rows.some(x=>x.card==='JALカード'&&x.billing_month==='2026-12'&&x.known_purchase_total===1300));
 assert.ok(usage.includes("r.count_in_spending!==false")||usage.includes("count_in_spending!==false"));
 assert.ok(cashAnalytics.includes("p.count_in_spending===false"));
@@ -160,7 +160,7 @@ assert.equal(semanticModal.style.display,'none');
 const releaseIndex=tasks.findIndex(f=>String(f).includes('busy=false'));
 assert.ok(releaseIndex>=0,'Expected a delayed busy-state release');
 tasks.splice(releaseIndex,1)[0]();
-const after=window.householdCardCycleV81.buildPlan(400);
+const after=window.householdCardCycleV81.buildPlan(400, '2026-12-01');
 assert.ok(after.rows.some(x=>x.card==='JALカード'&&x.billing_month==='2026-12'&&x.known_purchase_total===800),
  'Card forecast excludes archived 500 purchase but keeps remaining 800');
 // Integrated editor: restore the source cash rather than duplicate it.
@@ -182,7 +182,7 @@ assert.equal(st.purchaseEvents[1].count_in_spending,false);
 assert.equal(amountTotal(st),total);
 assert.equal(calls.filter(x=>x.type==='save').length,2);
 assert.equal(cardModal.style.display,'none');
-const finalForecast=window.householdCardCycleV81.buildPlan(400);
+const finalForecast=window.householdCardCycleV81.buildPlan(400, '2026-12-01');
 assert.ok(!finalForecast.rows.some(x=>x.card==='JALカード'&&x.billing_month==='2026-12'&&x.known_purchase_total>0),
  'Cash conversions must not contribute to JAL known purchases');
 assert.ok(oldForecast.includes("!['ABSORBED_DUPLICATE','RECLASSIFIED_CASH_PAYMENT']"),

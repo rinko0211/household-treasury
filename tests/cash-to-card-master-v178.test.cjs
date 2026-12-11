@@ -144,7 +144,7 @@ assert.equal(calls.filter(x=>x.type==='save').length,1,'Conversion persists exac
 const spend=(state.cashExpenses||[]).filter(x=>x.count_in_spending!==false).reduce((a,x)=>a+x.amount,0)+
  state.purchaseEvents.filter(x=>x.count_in_spending!==false).reduce((a,x)=>a+x.original_amount,0);
 assert.equal(spend,800+500+2207+2207,'Moving cash -> card must preserve the existing combined spending total, even if unrelated data already contains a duplicate');
-const forecast=window.householdCardCycleV81.buildPlan(400);
+const forecast=window.householdCardCycleV81.buildPlan(400, '2026-12-01');
 assert.ok(forecast.rows.some(x=>x.card==='JALカード'&&x.billing_month==='2026-12'&&x.known_purchase_total===3007),
  'Converted 800 yen must join JAL December purchase forecast');
 assert.equal(modal.style.display,'none','Conversion closes the editor');

@@ -62,7 +62,7 @@
   }
   function renderDecision(st,f){
     const cells=[
-      ['現在現金',Number(st.settings?.cash)||0,''],
+      ['記録残高',Number(st.settings?.cash)||0,st.settings?.cashAsOf?`基準日 ${esc(st.settings.cashAsOf)}`:'基準日未確認'],
       ['次の給与まで最低',f.salary.low,`最低日 ${esc(f.salary.lowDate||'—')}`],
       ['今月末予測',f.monthEnd.endBalance??f.monthEnd.low,''],
       ['6か月最低',f.f180.low,`最低日 ${esc(f.f180.lowDate||'—')}`],

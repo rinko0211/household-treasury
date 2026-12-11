@@ -84,8 +84,21 @@ function monthEconomicTotals(){
   return{ordinary,special,investment,debt};
 }
 
+// Presentation only: never promote scheduled movements to verified bank data.
+function updateBankBalanceKpiV237(actual,projected,asOf,now=today()){
+  const kpi=$('kpiCash'),label=kpi?.parentElement?.querySelector('.muted'),detail=$('kpiCashBasisV237');
+  const valid=projected!==null&&projected!==undefined&&projected!==''&&Number.isFinite(Number(projected));
+  const dated=/^\d{4}-\d{2}-\d{2}$/.test(String(asOf||''));
+  const estimated=valid&&dated&&String(asOf)<now;
+  const set=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value};
+  set(kpi,yen(estimated?Number(projected):Number(actual)||0));
+  set(label,estimated?'推定残高（予定反映）':'記録残高');
+  set(detail,estimated?'記録残高 '+yen(actual)+' · '+asOf+' 時点／本日予定は別':dated?'基準日 '+asOf:'基準日未確認');
+}
+window.updateBankBalanceKpiV237=updateBankBalanceKpiV237;
+
 function injectUi(){
-  const cashLabel=$('kpiCash')?.parentElement?.querySelector('.muted');if(cashLabel)cashLabel.textContent='現在現金';
+  const cashLabel=$('kpiCash')?.parentElement?.querySelector('.muted');if(cashLabel)cashLabel.textContent='記録残高';
   const safeLabel=$('kpiInvest')?.parentElement?.querySelector('.muted');if(safeLabel)safeLabel.textContent='安全に使える額';
   if(!$('kpiMonthEnd')){
     const dash=document.querySelector('#dashboard .grid');
@@ -133,7 +146,7 @@ function render(){
   };
   const monthEnd=forecastAt(`${ym(new Date())}-${String(lastDay(new Date().getFullYear(),new Date().getMonth()+1)).padStart(2,'0')}`);
   const salaryF=forecastAt(nextSalaryDate()),tot=monthEconomicTotals();
-  $('kpiNet').textContent=yen(net());$('kpiCash').textContent=yen(state.settings.cash);$('kpiLow').textContent=yen(f90.low);$('kpiLowDate').textContent=f90.lowDate;$('kpiInvest').textContent=yen(f90.safeToSpend);$('kpiInvest').className=f90.safeToSpend>100000?'good':f90.safeToSpend>0?'warn':'bad';
+  $('kpiNet').textContent=yen(net());updateBankBalanceKpiV237(state.settings.cash,f90.planningStartBalanceV102,state.settings.cashAsOf||state.bankBalanceAsOf);$('kpiLow').textContent=yen(f90.low);$('kpiLowDate').textContent=f90.lowDate;$('kpiInvest').textContent=yen(f90.safeToSpend);$('kpiInvest').className=f90.safeToSpend>100000?'good':f90.safeToSpend>0?'warn':'bad';
   $('safety').innerHTML=f90.low>=state.settings.reserve?`90日最低残高は安全資金を <b>${yen(f90.low-state.settings.reserve)}</b> 上回ります。`:`安全資金を <b>${yen(state.settings.reserve-f90.low)}</b> 下回る見込みです。`;
   $('nextEvents').innerHTML=f90.rows.slice(0,8).map(e=>`<div class="row"><div>${esc(e.name)}<div class="tiny">${e.date} · ${esc(e.type||'')}</div></div><div class="amt ${e.amount<0?'bad':'good'}">${e.amount>0?'+':''}${yen(e.amount)}</div></div>`).join('')||'<div class="muted">予定なし</div>';
   const a=state.assets;$('assets').innerHTML=[['預金/流動',a.bank],['投資',a.investment],['iDeCo',a.ideco],['その他',a.other],['負債',-a.liabilities],['リボ残高',-a.revolvingBalance]].map(x=>`<div class="row"><span>${x[0]}</span><span class="amt">${yen(x[1])}</span></div>`).join('');

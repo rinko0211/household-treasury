@@ -51,3 +51,4 @@ jobs:
           node tests/browser-bundles-v233.test.cjs
           node tests/ui-cleanup-v235.test.cjs
           node tests/visible-dashboard-v236.test.cjs
+          node tests/balance-display-v237.test.cjs

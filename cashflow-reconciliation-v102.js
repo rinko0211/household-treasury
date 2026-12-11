@@ -641,7 +641,7 @@
     const rec=model.lastReconciliation||{matched:0,absorbed:0,awaiting:rows.length,actualTransactions:mainBankRows(st).length};
     const imported=latestImportedAnchor(st);
     const card=ensureUi(),summary=$('cashflowReconciliationSummaryV102'),host=$('cashflowReconciliationRowsV102');
-    if(card&&summary)summary.innerHTML=`<div class="row"><div><b>現在残高</b><div class="tiny">${esc(String(st.settings?.cashAsOf||now))} · 記録された残高（予測開始額とは異なる場合があります）</div></div><b class="amt">${yen(actual)}</b></div>${imported?`<div class="row"><div><span>銀行CSV最終確認</span><div class="tiny">${esc(imported.date)} · ${esc(imported.label)}</div></div><b class="amt">${yen(imported.balance)}</b></div>`:''}<div class="row"><span>CSV以降の未照合予定（参考）</span><b class="amt ${delta<0?'bad':delta>0?'good':''}">${delta>0?'+':''}${yen(delta)}</b></div><div class="row"><span>将来予測の開始残高</span><b class="amt">${yen(planning)}</b></div><div class="tiny" style="margin-top:6px">将来予測は残高基準日から今日までの未照合予定を繰り越して開始します。給与も未確認の予定として予測にのみ繰り越します。銀行CSV等で残高を更新すると、基準日以前の予定は再計上しません。</div><div class="tiny" style="margin-top:6px">照合: 実績一致 ${Number(rec.matched)||0}件 · 残高に包含 ${Number(rec.absorbed)||0}件 · 未照合 ${Number(rec.awaiting)||0}件 · 照合済み履歴 ${Number(rec.archivedTotal)||0}件 · 復旧原記録 ${Number(rec.recoveredEvidence)||0}件 · 銀行実績 ${Number(rec.actualTransactions)||0}件</div>`;
+    if(card&&summary)summary.innerHTML=`<div class="row"><div><b>記録残高（確定・手動）</b><div class="tiny">${esc(String(st.settings?.cashAsOf||now))} · 記録された残高（予測開始額とは異なる場合があります）</div></div><b class="amt">${yen(actual)}</b></div>${imported?`<div class="row"><div><span>銀行CSV最終確認</span><div class="tiny">${esc(imported.date)} · ${esc(imported.label)}</div></div><b class="amt">${yen(imported.balance)}</b></div>`:''}<div class="row"><span>CSV以降の未照合予定（参考）</span><b class="amt ${delta<0?'bad':delta>0?'good':''}">${delta>0?'+':''}${yen(delta)}</b></div><div class="row"><span>推定残高（本日開始時点）</span><b class="amt">${yen(planning)}</b></div><div class="tiny" style="margin-top:6px">将来予測は残高基準日から今日までの未照合予定を繰り越して開始します。給与も未確認の予定として予測にのみ繰り越します。銀行CSV等で残高を更新すると、基準日以前の予定は再計上しません。</div><div class="tiny" style="margin-top:6px">照合: 実績一致 ${Number(rec.matched)||0}件 · 残高に包含 ${Number(rec.absorbed)||0}件 · 未照合 ${Number(rec.awaiting)||0}件 · 照合済み履歴 ${Number(rec.archivedTotal)||0}件 · 復旧原記録 ${Number(rec.recoveredEvidence)||0}件 · 銀行実績 ${Number(rec.actualTransactions)||0}件</div>`;
     if(host){
       const recent=[...(model.history||[])].filter(x=>x.date<now).slice(-40).reverse();
       host.innerHTML=recent.length?recent.map(x=>{
@@ -649,7 +649,10 @@
         return `<div class="row"><div><b>${esc(x.name||'予定')}</b><div class="tiny">${esc(x.date)} · ${status}</div></div><b class="amt ${Number(x.amount)<0?'bad':'good'}">${Number(x.amount)>0?'+':''}${yen(x.amount)}</b></div>`;
       }).join(''):'<div class="muted">まだ照合対象の過去予定はありません。</div>';
     }
-    const kpi=$('kpiCash');if(kpi)kpi.textContent=yen(actual);
+    if($('dashboard')?.classList?.contains('active')){
+      if(typeof window.updateBankBalanceKpiV237==='function')window.updateBankBalanceKpiV237(actual,planning,balanceAnchorDate(st,now),now);
+      else {const kpi=$('kpiCash');if(kpi)kpi.textContent=yen(actual);}
+    }
   }
 
   function schedule(ms=120,{rebuildDerived=false}={}){

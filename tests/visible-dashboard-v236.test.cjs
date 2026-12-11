@@ -23,7 +23,7 @@ assert.match(nodes.get('phase10FixedRowsV41').innerHTML,/マスタはありま�
 page('dashboard');
 assert.ok(forecasts>=3,'dashboard computes fresh forecasts upon navigation');
 assert.ok(generations>0);assert.match(nodes.get('p10FlowRowsV41').innerHTML,/実質余剰/);
-assert.match(nodes.get('dashboardDecisionV39').innerHTML,/現在現金/);
+assert.match(nodes.get('dashboardDecisionV39').innerHTML,/記録残高/);
 const before=[stateReads,forecasts,generations];
 page('expenses');for(const fn of events.focus||[])fn();flush();
 assert.deepEqual([stateReads,forecasts,generations],before,'focus on expenses skips hidden computations');

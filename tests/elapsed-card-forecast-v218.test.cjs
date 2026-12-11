@@ -12,9 +12,9 @@ assert.ok(reconcSrc.includes('elapsedCardEstimateOccurrences'), 'elapsed card es
 assert.ok(reconcSrc.includes('...(model.pending||[])'), 'unsent historical pending must never vanish');
 assert.ok(reconcSrc.includes('cardEstimateReplacedByStatement'), 'confirmed settlements must replace estimates');
 assert.ok(loader.includes('./card-cycle-v81.js?v=226'));
-assert.ok(loader.includes('./cashflow-reconciliation-v102.js?v=224'));
+assert.ok(loader.includes('./cashflow-reconciliation-v102.js?v=237'));
 assert.ok(sw.includes('./card-cycle-v81.js?v=226'));
-assert.ok(sw.includes('./cashflow-reconciliation-v102.js?v=224'));
+assert.ok(sw.includes('./cashflow-reconciliation-v102.js?v=237'));
 function run({date='2026-11-11',cash=415668,cashAsOf='2026-11-05',
  includePending=true,statementJAL=0,jalEstimate=134620}={}){
  const st={

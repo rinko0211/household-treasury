@@ -123,7 +123,14 @@ function bankClassifier(st){
  let historyIndex=null;
  return r=>bankKindWithHistory(r,st,()=>historyIndex||(historyIndex=buildBankHistoryIndex(st)));
 }
+function assignedPersonal(r){
+ return String(r.expense_bucket_v193||'').toUpperCase()==='PERSONAL'&&
+   ['wife','self'].includes(String(r.personal_owner_v193||'').toLowerCase());
+}
 function isReview(r,classification){
+ // Personal allocation is a final budget classification, independent of
+ // fixed/variable nature. Preserve genuine prepaid ambiguity.
+ if(assignedPersonal(r))return r.potential_prepaid_topup===true;
  const status=String(r.review_status||'').toUpperCase();
  return ['NEEDS_REVIEW','PENDING','OPEN','UNREVIEWED','REVIEW_REQUIRED'].includes(status)||
    classification==='REVIEW'||r.potential_prepaid_topup===true;
@@ -176,7 +183,7 @@ function calculate(st,month,basis='payday'){
    const conflictingRule=!special&&nature==='SPECIAL';
    const row={kind,identity:kind+':'+i,date:date||'',label,amount,source:payment,
       costNature:nature,costBucket,spendingClass:special?'SPECIAL':'NORMAL',
-      needsReview:isReview(source,nature)||conflictingRule,status:'confirmed',
+      needsReview:isReview(source,nature)||(conflictingRule&&!assignedPersonal(source)),status:'confirmed',
       provisional:!date||source.provisional_attribution===true||source.no_source_date===true};
    add(kind,row);
    subtotals[special?'special':'ordinary']+=amount;

@@ -238,4 +238,22 @@ eq(api.calculate(edited,'2026-09','payday').consumption,460404,
    'Without its cash equivalent, a direct bank transaction is restored');
 }
 
+{
+ const person={expense_bucket_v193:'PERSONAL',review_status:'NEEDS_REVIEW'};
+ const local={settings:{salaryDay:18},cashExpenses:[
+   cash(101,'2026-10-21','Self personal','NORMAL',{...person,personal_owner_v193:'self'}),
+   cash(102,'2026-10-21','Wife personal','NORMAL',{...person,personal_owner_v193:'wife'}),
+   cash(103,'2026-10-21','Owner missing','NORMAL',person),
+   cash(104,'2026-10-21','Possible topup','NORMAL',{...person,personal_owner_v193:'wife',potential_prepaid_topup:true}),
+   cash(105,'2026-10-21','Unreviewed household','NORMAL',{review_status:'NEEDS_REVIEW'})
+ ],purchaseEvents:[purchase(106,'2026-10-21','Self card','NORMAL',{...person,personal_owner_v193:'self'})],cashTransactions:[]};
+ const before=JSON.stringify(local);
+ const out=api.calculate(local,'2026-10','calendar');
+ eq(out.reviewCount,3,'Only genuine ambiguity or unassigned expenses remain');
+ eq(out.consumption,621,'Review suppression does not change spending');
+ ok(out.flags.some(x=>x.label==='Possible topup'),'Topup flag preserved');
+ ok(out.flags.some(x=>x.label==='Owner missing'),'Unassigned owner remains');
+ ok(out.flags.some(x=>x.label==='Unreviewed household'),'Other review remains');
+ eq(JSON.stringify(local),before,'Source data unchanged');
+}
 console.log('PASS '+tests+' purchase-usage v157 assertions');

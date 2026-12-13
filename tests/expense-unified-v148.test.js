@@ -712,3 +712,30 @@ ok(semanticEditorSource.includes("o.potential_prepaid_topup=false"),
  }
 }
 console.log('PASS '+asserts+' expense unified v148 assertions');
+
+{
+ const b={settings:{salaryDay:18,salary:500000},cashTransactions:[
+ {id:'normal',date:'2026-11-18',amount:500000,economic_type:'INCOME',cashflow_type:'INCOME_SALARY',description_raw:'給与'},
+ {id:'bonus',date:'2026-12-10',amount:700000,economic_type:'INCOME',cashflow_type:'INCOME_SALARY',description_raw:'給与'},
+ {id:'interest',date:'2026-12-10',amount:10,economic_type:'INCOME',cashflow_type:'INCOME_SALARY',description_raw:'給与・賞与ボーナス金利利息'},
+ {id:'debt-special',date:'2026-12-11',amount:-90000,economic_type:'DEBT_PRINCIPAL',cashflow_type:'DEBT_PRINCIPAL',description_raw:'季節返済',spending_class:'SPECIAL'}
+ ],cashExpenses:[{id:'daily',date:'2026-12-01',description:'日用品',amount:1000,economic_type:'EXPENSE',spending_class:'NORMAL'},
+ {id:'special',date:'2026-12-02',description:'臨時費',amount:2000,economic_type:'EXPENSE',spending_class:'SPECIAL'},
+ {id:'personal',date:'2026-12-03',description:'臨時個人費',amount:3000,economic_type:'EXPENSE',spending_class:'SPECIAL',expense_bucket_v193:'PERSONAL',personal_owner_v193:'wife'}],purchaseEvents:[]};
+ const original=JSON.stringify(b),u=window.householdUsageLedgerV157.calculate(b,'2026-11','payday');
+ eq(u.bonusIncome,700000,'Payroll-labelled seasonal bonus separated');
+ eq(u.ordinaryIncome,500010,'Regular pay and interest remain ordinary');
+ const buckets=app.usageBuckets(u,b,true),normal=app.scopedBuckets(buckets,false),special=app.scopedBuckets(buckets,true),sum=x=>x.reduce((v,g)=>v+g.amount,0);
+ eq(sum(normal),1000,'Daily scope excludes all special and bonus uses');
+ eq(sum(special),95000,'Special scope includes bonus debt and personal spending');
+ eq(sum(normal)+sum(special),u.funds,'Both scopes reconcile to original uses');
+ eq(JSON.stringify(b),original,'No source mutation');
+ app.render();
+ btn('lens','economic');
+ btn('scope','special');
+ ok(root.innerHTML.includes('賞与入金（銀行実績）'),'Bonus view has separate income label');
+ ok(!root.innerHTML.includes('data-hub-bucket="variable"'),'No daily variable budget in bonus view');
+ btn('scope','ordinary');
+ ok(root.innerHTML.includes('通常収入（賞与を除く）'),'Ordinary view excludes bonus');
+ ok(!root.innerHTML.includes('data-hub-bucket="special"'),'No special bucket in ordinary view');
+}

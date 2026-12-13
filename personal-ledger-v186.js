@@ -120,7 +120,7 @@ function classifiedPersonalSource(st,row){
 }
 function presentation(st,usage,cycle=usage.basis){
  const s=summary(st,usage,cycle);
- const matched=new Set(),items=[];
+ const matched=new Set(),items=[],matchedScopes=new Map();
  let matchedOrdinary=0,matchedConsumption=0;
  const entries=s.rows.map((r,i)=>({r,i}));
  // Preserve original first-unmatched-in-source-order semantics while avoiding
@@ -137,6 +137,7 @@ function presentation(st,usage,cycle=usage.basis){
      !matched.has(x.identity)&&isSameRecordedExpense(x,r,st));
    if(raw){
      matched.add(raw.identity);
+     matchedScopes.set(r,raw.spendingClass);
      matchedConsumption+=Number(raw.amount)||0;
      if(raw.spendingClass!=='SPECIAL')matchedOrdinary+=Number(raw.amount)||0;
    }
@@ -182,6 +183,7 @@ function presentation(st,usage,cycle=usage.basis){
    items.push({
      kind:'personal',identity:'personal:'+(r.id||i),date:r.date||'',
      amount:value(r),label:String(r.description||'個人費'),
+      spendingClass:matchedScopes.get(r)|| (String(r.spending_class||r.expense_scope||r.ordinary_or_special||'').toUpperCase()==='SPECIAL'?'SPECIAL':'NORMAL'),
      owner,source:owner==='wife'?'妻・消費済み':'本人・個人費',
      personalCategoryLabel:owner==='wife'?
        '妻（渡した分・消費済み）':

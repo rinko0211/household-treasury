@@ -41,7 +41,7 @@
     let root=$('dashboardPlanningV79');if(root)return root;root=document.createElement('div');root.id='dashboardPlanningV79';root.className='grid';root.style.marginTop='12px';root.innerHTML=`<div class="card full"><div class="title">最低残高レンジ <span class="tag">v79</span></div><div id="dashMinimaV79" class="form" style="margin-top:8px"></div></div><div class="card half"><div class="title">今月の支出</div><div id="dashSpendV79"></div></div><div class="card half"><div class="title">年払い・ボーナス使途</div><div id="dashAnnualV79"></div></div><div class="card full"><div class="title">月別収支（年払い積立後）</div><div id="dashFlowV79"></div></div>`;decision?.after(root);return root;
   }
   function renderDashboard79(){
-    if(!ensureDashboardUi())return;const st=stateNow();let f30={},f60={},f90={},f180={},salary={};try{f30=forecast(30);f60=forecast(60);f90=forecast(90);f180=forecast(180);salary=forecastUntil(nextSalaryDate())}catch{}
+    if(!ensureDashboardUi()||!$('dashboard')?.classList.contains('active'))return;const st=stateNow();let f30={},f60={},f90={},f180={},salary={};try{f30=forecast(30);f60=forecast(60);f90=forecast(90);f180=forecast(180);salary=forecastUntil(nextSalaryDate())}catch{}
     const minima=[['次の給与まで最低',salary.low,salary.lowDate],['1か月最低',f30.low,f30.lowDate],['2か月最低',f60.low,f60.lowDate],['3か月最低',f90.low,f90.lowDate],['6か月最低',f180.low,f180.lowDate]];
     $('dashMinimaV79').innerHTML=minima.map(([k,v,d])=>`<div><span class="muted">${k}</span><b class="${Number(v)<0?'bad':''}" style="display:block;font-size:20px;margin-top:5px">${yen(v)}</b><div class="tiny">最低日 ${esc(d||'—')}</div></div>`).join('');
     const analytics=window.householdExpenseAnalyticsV106;
@@ -64,7 +64,7 @@
   function stabilizeCashflow(){const page=$('cashflow');if(!page?.classList.contains('active'))return;const grid=page.querySelector('.grid'),chart=$('cashflowForecastChartV21');if(grid&&chart&&grid.firstElementChild!==chart)grid.prepend(chart);const h=Number(document.querySelector('#mobileCashflowV60 [data-v60-h].active')?.dataset.v60H)||Number($('forecastHorizon')?.value)||30;if($('forecastHorizon'))$('forecastHorizon').value=String(h);try{window.renderCashflowChartV21?.()}catch{}patchCardEditButtons()}
 
   function scheduleCashflow(ms=80){clearTimeout(cfTimer);cfTimer=setTimeout(stabilizeCashflow,ms)}
-  function scheduleAll(ms=100){clearTimeout(allTimer);allTimer=setTimeout(()=>{renderBaselines();renderDashboard79();enhanceAnnualBoxes();scheduleCashflow(40)},ms)}
+  function scheduleAll(ms=100){clearTimeout(allTimer);allTimer=setTimeout(()=>{if($('settings')?.classList.contains('active')){renderBaselines();enhanceAnnualBoxes()}renderDashboard79();if($('cashflow')?.classList.contains('active'))scheduleCashflow(40)},ms)}
 
   document.addEventListener('click',e=>{const calc=e.target.closest?.('[data-v79-annual-calc]');if(calc){e.preventDefault();const box=calc.closest('[data-v48-fixed]');return renderAnnualCalc(box,true)}if(e.target.closest?.('[data-v60-h],[data-page="cashflow"]'))scheduleCashflow(70);if(e.target.closest?.('[data-page="dashboard"],[data-page="settings"]'))scheduleAll(100)},false);
   document.addEventListener('change',e=>{const box=e.target.closest?.('[data-v48-fixed]');if(box&&box.querySelector('[data-f-cad]')?.value==='ANNUAL'&&e.target.matches('[data-f-amount],[data-f-due-month],[data-f-reserved],[data-f-mode],[data-f-monthly],[data-f-bm1],[data-f-ba1],[data-f-bm2],[data-f-ba2]')){if(box.querySelector('[data-f-mode]')?.value==='AUTO')renderAnnualCalc(box,true);else renderAnnualCalc(box,false)}},false);

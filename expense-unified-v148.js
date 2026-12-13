@@ -58,6 +58,7 @@ function loanReference(st,viewMonth){
   if(x.active===false||x.forecastEnabled===false||
      (eco!=='DEBT_PRINCIPAL'&&scope!=='DEBT'))continue;
   const cadence=String(x.cadence||'MONTHLY').toUpperCase();
+   if(/ボーナス|賞与|BONUS|SUMMER|WINTER/i.test(String(x.name||'')))continue;
   if(!['MONTHLY','SEMI_FIXED'].includes(cadence))continue;
   if(cadence==='SEMI_FIXED'&&!(x.activeMonths||x.months||[]).map(v=>String(v).padStart(2,'0')).includes(String(viewMonth||'').slice(5,7)))continue;
   const name=String(x.name||'').trim(),amount=Math.abs(n(x.amount)),key=String(x.id||name);
@@ -67,7 +68,7 @@ function loanReference(st,viewMonth){
 }
 function fixedReference(st,viewMonth){return referenceFor(st,viewMonth,false)}
 function seasonalReference(st,viewMonth){return referenceFor(st,viewMonth,true)}
-let cycle='payday',lens='economic',month='',openBucket='',openCategory='',openSubcategory='',groups=[],annualOpen=false,reviewOpen=false;
+let cycle='payday',lens='economic',scope='ordinary',month='',openBucket='',openCategory='',openSubcategory='',groups=[],annualOpen=false,reviewOpen=false;
 let currentDetailBucket=null,currentDetailState=null;
 function budgetReference(st,viewMonth){
  const fixed=fixedReference(st,viewMonth),loans=loanReference(st,viewMonth);
@@ -173,6 +174,13 @@ function detailUsageDay(row){
  const d=String(row?.date||'').trim();
  const m=d.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[T\s])/);
  return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):'';
+}
+// Partition canonical rows after personal deduplication.
+function scopedBuckets(buckets,special){
+ return buckets.filter(g=>special||g.id!=='special').map(g=>{
+   const items=g.items.filter(x=>(g.id==='special'||x.spendingClass==='SPECIAL')===special);
+   return {...g,items,amount:items.reduce((v,x)=>v+n(x.amount),0)};
+ }).filter(g=>!special||g.items.length);
 }
 function orderDetailsByUsageDay(items){
  return [...(items||[])].sort((a,b)=>detailUsageDay(b).localeCompare(detailUsageDay(a)));
@@ -395,27 +403,29 @@ function render(){
  const bank=economic?null:ul.bankFlow(st,month,cycle);
  const p=economic?usage:bank;
  const personal=economic?window.householdPersonalLedgerV186?.presentation?.(st,usage):null;
- const all=economic?usageBuckets(usage,st,true,personal):bank.buckets;
+ const complete=economic?usageBuckets(usage,st,true,personal):bank.buckets;
+ const specialView=economic&&scope==='special';
+ const all=economic?scopedBuckets(complete,specialView):complete;
  // Existing matched canonical purchases already contributed to funds.
  // An owner-only personal expense adds only its unmatched portion.
- const privateAdjustment=(personal?.amount||0)-(personal?.matchedConsumption||0);
- const consumption=usage.consumption+privateAdjustment;
+ const consumption=economic?all.flatMap(g=>g.items).filter(x=>!['debt','ideco','investment'].includes(x.kind)).reduce((v,x)=>v+n(x.amount),0):0;
  // A personal purchase contributes to total spending, not household living
  // spending. The previously reported 6,000 yen is adjusted only once.
  const allocatedNormal=(all.find(x=>x.id==='personal')?.items||[])
    .filter(x=>x.kind!=='personal'&&x.spendingClass!=='SPECIAL')
    .reduce((sum,x)=>sum+n(x.amount),0);
  const ordinary=usage.ordinary-(personal?.matchedOrdinary||0)-allocatedNormal;
- const total=economic?usage.funds+privateAdjustment:bank.total;
- const income=usage.income;
+ const total=all.reduce((v,g)=>v+g.amount,0);
+ const income=economic?(specialView?n(usage.bonusIncome):n(usage.income)-n(usage.bonusIncome)):usage.income;
+ const visibleFlags=economic?usage.flags.filter(x=>(x.spendingClass==='SPECIAL')===specialView):[];
  const difference=income-total,ratio=income>0?total*100/income:null;
  // When income has not been imported for the current cycle, keep the
  // category composition bar useful by using total spending as its basis.
  const chartBaseline=economic&&income<=0?total:income;
  const bars=ratioParts(all,chartBaseline);
- const budgetInfo=window.householdFamilyShareV160?.budgetInfo?.();
+ const budgetInfo=economic&&!specialView?window.householdFamilyShareV160?.budgetInfo?.():null;
  const variableBudget=budgetInfo?.ready?budgetInfo.amount:null;
- const budgetMetric=(id,spent)=>economic?window.householdExpenseBudgetV203?.get?.(
+ const budgetMetric=(id,spent)=>economic&&!specialView?window.householdExpenseBudgetV203?.get?.(
     st,month,id,spent,variableBudget):null;
  const budgetProgressHtml=(bucket)=>{
    const m=budgetMetric(bucket.id,bucket.amount);
@@ -432,19 +442,21 @@ function render(){
  '<div class="hub-muted" style="margin:13px 0 5px">集計の見方（初期表示は利用日基準）</div><div class="hub-toolbar">'+
  '<button type="button" class="hub-toggle" data-hub-lens="economic" aria-pressed="'+economic+'">消費・購入額（利用日ベース）</button>'+
  '<button type="button" class="hub-toggle" data-hub-lens="cash" aria-pressed="'+(!economic)+'">口座資金流出（引落日ベース）</button></div>'+
+ (economic?'<div class="hub-toolbar" style="margin-top:12px"><button type="button" class="hub-toggle" data-hub-scope="ordinary" aria-pressed="'+(!specialView)+'">通常収支</button><button type="button" class="hub-toggle" data-hub-scope="special" aria-pressed="'+specialView+'">ボーナス・特別収支</button></div>':'')+
  '<p class="hub-muted" style="margin:12px 0 0">'+esc(p.start)+' 〜 '+esc(p.end)+' / '+
  (cycle==='payday'?'給与サイクル':'暦月')+
  (usage.auditCycle&&economic?' ・ 監査サイクル明示帰属を適用':'')+'</p></div>';
  html+='<div class="hub-card">'+
  '<div class="hub-overview">'+
- '<div class="hub-totals"><span>'+(economic?'支出・資金用途合計':'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
- '<div class="hub-totals hub-balance"><span>'+(economic?'収支':'確認済み入金との差（口座移動を含む）')+'</span>'+
+ '<div class="hub-totals"><span>'+(economic?(specialView?'特別支出・資金用途合計':'通常支出・資金用途合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
+ '<div class="hub-totals hub-balance"><span>'+(economic?(specialView?'期間内の特別収支':'通常収支'):'確認済み入金との差（口座移動を含む）')+'</span>'+
  '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>'+
  '</div>'+
  '<div class="hub-muted">'+(economic?'実際に購入・使用した金額と、消費ではないローン・投資拠出を分離':'銀行口座から実際に出金された金額。消費・生活費の統計ではありません')+'</div>'+
- '<div class="hub-totals"><span>確認済み収入</span><b>'+yen(income)+'</b></div>'+
+ '<div class="hub-totals"><span>'+(economic?(specialView?'賞与入金（銀行実績）':'通常収入（賞与を除く）'):'確認済み収入')+'</span><b>'+yen(income)+'</b></div>'+
+ (specialView?'<p class="hub-muted">この期間の賞与と特別費・賞与払いを表示します。前期間からの繰越や使途予約とは別です。給与表記の賞与は支給日等で推定分類する場合があります。</p>':'')+
  '<div class="hub-tablehead"><span>'+ (economic?'消費・資金用途':'銀行引落・資金移動') +'</span><span>金額</span></div>';
- if(economic)html+='<div class="hub-totals"><span>通常の消費・生活費（ローンを除く）</span><b>'+yen(ordinary)+'</b></div>';
+ if(economic&&!specialView)html+='<div class="hub-totals"><span>通常の消費・生活費（ローンを除く）</span><b>'+yen(ordinary)+'</b></div>';
  currentDetailBucket=all.find(b=>b.id===openBucket)||null;
  currentDetailState=st;
  for(const b of all){
@@ -464,16 +476,17 @@ function render(){
  '<div class="hub-progress" role="img" aria-label="'+(economic?'資金用途構成':'銀行資金流出構成')+'">'+bars.html+'</div>'+
  '<div class="hub-legend">'+bars.legend+'</div>';
  if(economic){
-   const noDate=usage.byKind.cash.filter(x=>!x.date);
-   const provisional=usage.byKind.cash.filter(x=>x.provisional&&x.date);
+   const scopedCash=usage.byKind.cash.filter(x=>(x.spendingClass==='SPECIAL')===specialView);
+   const noDate=scopedCash.filter(x=>!x.date);
+   const provisional=scopedCash.filter(x=>x.provisional&&x.date);
    const sum=x=>x.reduce((v,r)=>v+r.amount,0);
-   html+='<p class="hub-muted" style="margin-top:12px">現金・商品券等 '+yen(usage.subtotals.cashExpenses)+
-     '／カード利用 '+yen(usage.subtotals.purchaseEvents)+'／口座直接支出 '+yen(usage.subtotals.directBank)+'</p>';
+   html+='<p class="hub-muted" style="margin-top:12px">現金・商品券等 '+yen(sum(scopedCash))+
+     '／カード利用 '+yen(sum(usage.byKind.purchase.filter(x=>(x.spendingClass==='SPECIAL')===specialView)))+'／口座直接支出 '+yen(sum(usage.byKind.bank.filter(x=>(x.spendingClass==='SPECIAL')===specialView)))+'</p>';
    if(noDate.length||provisional.length)html+='<p class="hub-muted">監査サイクル帰属：日付未確定 '+
      yen(sum(noDate))+'（'+noDate.length+'件）、仮記帳 '+yen(sum(provisional))+'（'+provisional.length+'件）。購入日は確定していません。</p>';
-   if(usage.unresolvedBankFee)html+='<p class="hub-muted" style="color:#ffbe6b">未解決銀行手数料 '+
+   if(!specialView&&usage.unresolvedBankFee)html+='<p class="hub-muted" style="color:#ffbe6b">未解決銀行手数料 '+
      yen(usage.unresolvedBankFee)+'は取引記録を保持し、監査認定収支との差額として別表示。含めた場合の消費額は'+
-     yen(usage.consumption+usage.unresolvedBankFee)+'です。</p>';
+     yen(consumption+usage.unresolvedBankFee)+'です。</p>';
    html+='<p class="hub-muted">カード引落は購入日ベースの支出に加算しません。元金返済とiDeCoは消費には含まず資金用途にのみ含めます。</p>';
  }else{
    html+='<p class="hub-muted" style="margin-top:12px">ATM出金・口座間送金・カード引落は、銀行残高管理用に表示しています。上の金額は消費・生活費に加算しません。</p>';
@@ -481,9 +494,9 @@ function render(){
  html+='</div>';
  if(economic){
    html+='<details class="hub-note" id="hubReviewV157"'+(reviewOpen?' open':'')+'><summary style="cursor:pointer;font-weight:700">'+
-     '要確認：'+usage.reviewCount+'件（支出への追加加算なし）</summary>'+
+     '要確認：'+visibleFlags.length+'件（支出への追加加算なし）</summary>'+
      '<p class="hub-muted">これらは支出に計上済みであり、別途加算しません。理由を確認し、下の「この明細を確認・編集」から確定してください。保存後も残る場合は固定・変動の個別指定やチャージ判定をご確認ください。</p>'+
-     '<div id="hubReviewRowsV235">'+(reviewOpen?reviewRowsHtml(usage.flags,st):'')+'</div></details>';
+     '<div id="hubReviewRowsV235">'+(reviewOpen?reviewRowsHtml(visibleFlags,st):'')+'</div></details>';
  }
  const previousPdf=window.householdManualExpenseDeleteV192?.legacyExcludedPdf?.(st)||[];
  if(previousPdf.length)html+='<details class="hub-card" id="hubLegacyPdfRecoveryV192">'+
@@ -522,6 +535,7 @@ function render(){
      '</div><button type="button" class="hub-edit" data-hub-restore="'+esc(x.identity)+'">この手動明細を復元</button></div>'+
      '<b>'+yen(x.amount)+'</b></div>').join(''):
      '<div class="hub-muted">削除した手動明細はありません。</div>')+'</details>';
+ if(!specialView){
  const budget=budgetReference(st,month);
  html+='<details class="hub-card" id="hubBudgetV151"><summary style="cursor:pointer;font-size:16px;font-weight:750">'+
    '毎月の基本予算（参考）'+yen(budget.total)+'</summary>'+
@@ -532,6 +546,7 @@ function render(){
    '<details class="hub-fixed-ref"><summary style="cursor:pointer">固定支払マスター（ローン含む）の内訳（参考）</summary>'+
      fixedReference(st,month).items.concat(loanReference(st,month).items).map(x=>'<div class="hub-detailrow"><span>'+esc(x.name)+(x.route==='CARD'?'（カード払い）':'')+'</span><b>'+yen(x.amount)+'</b></div>').join('')+
    '</details></details>';
+ }
  // Do not scan the entire annual ledger while the yearly details are closed.
  // Opening the disclosure computes only this subpanel, without repainting
  // the monthly expense chart or rebuilding its drilldown.
@@ -539,7 +554,7 @@ function render(){
    '<summary style="cursor:pointer;font-weight:750">年間の収支を見る（'+esc(month.slice(0,4))+'年）</summary>'+
    '<div id="hubAnnualValuesV213">'+(annualOpen?yearValuesHtml(st):'<p class="hub-muted">開くと年間の支出・収入を計算します。</p>')+'</div></details>';
  root.innerHTML=html;
- bind(root,usage.flags,st);
+ bind(root,visibleFlags,st);
  return true;
 }
 // Replace just the expanded drilldown on category/subcategory taps. This
@@ -604,6 +619,10 @@ function bind(root,reviewFlags=[],reviewState=null){
  root.querySelectorAll('[data-hub-lens]').forEach(btn=>btn.addEventListener('click',()=>{
    if(lens===btn.dataset.hubLens)return;
    lens=btn.dataset.hubLens;openBucket='';openCategory='';openSubcategory='';render();
+ }));
+ root.querySelectorAll('[data-hub-scope]').forEach(btn=>btn.addEventListener('click',()=>{
+   if(scope===btn.dataset.hubScope)return;
+   scope=btn.dataset.hubScope;openBucket='';openCategory='';openSubcategory='';render();
  }));
  const date=$('hubMonthV148');
  date?.addEventListener('change',()=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(date.value)){
@@ -677,6 +696,6 @@ function boot(){
  window.addEventListener('focus',()=>{if($('expenses')?.classList.contains('active'))render()});
  if($('expenses')?.classList.contains('active'))render();
 }
-window.householdExpenseUnifiedV148={mount,render,calculate,usageBuckets,subgroups,categoryGroups,orderDetailsByUsageDay,rowDetails,fixedReference,seasonalReference,budgetReference,masterNature,loanReference,captureEditContext,restoreEditContext,getSelection:()=>({cycle,lens,month,openBucket,openCategory,openSubcategory})};
+window.householdExpenseUnifiedV148={mount,render,calculate,usageBuckets,subgroups,categoryGroups,orderDetailsByUsageDay,rowDetails,fixedReference,seasonalReference,budgetReference,masterNature,loanReference,captureEditContext,restoreEditContext,scopedBuckets,getSelection:()=>({cycle,lens,scope,month,openBucket,openCategory,openSubcategory})};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else setTimeout(boot,0);
 })();

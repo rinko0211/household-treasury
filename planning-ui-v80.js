@@ -54,7 +54,7 @@
     const next=[];for(const c of preview){for(const m of c.months){if(!m.date||m.date<=range.to)continue;if(String(m.date).slice(0,7)===String(range.to).slice(0,7))next.push(`${c.card} ${m.date} ${yen(m.amount)}`);break}}
     host.innerHTML=next.length?`※表示期間は ${esc(range.to)} まで。同じ月でも期間外の標準請求: ${next.map(esc).join(' / ')}`:'';
   }
-  function render(){syncAnnualRows();patchDashboard();renderBaselinePreview();boundaryNotice()}
+  function render(){if($('settings')?.classList.contains('active')){syncAnnualRows();renderBaselinePreview()}if($('dashboard')?.classList.contains('active'))patchDashboard();if($('cashflow')?.classList.contains('active'))boundaryNotice()}
   function schedule(ms=140){clearTimeout(timer);timer=setTimeout(render,ms)}
 
   document.addEventListener('click',e=>{if(e.target.closest?.('[data-page="settings"],[data-page="dashboard"],[data-page="cashflow"],[data-v60-h]'))schedule(160)},false);

@@ -26,8 +26,26 @@
   const cf=t=>String(t?.cashflow_type||t?.category||'').toUpperCase();
   const econ=t=>String(t?.economic_type||'').toUpperCase();
   const textOf=t=>String(t?.description_raw||t?.description||t?.name||'');
-  const isSalary=t=>cf(t)==='INCOME_SALARY'||cf(t)==='SALARY'||/給与|俸給|SALARY/i.test(textOf(t));
-  const isBonus=t=>cf(t)==='INCOME_BONUS'||/賞与|ボーナス|期末勤勉|勤勉手当|BONUS/i.test(textOf(t));
+  const interest=t=>/利息|金利|INTEREST/i.test(cf(t)+' '+textOf(t));
+  const isBonus=t=>!interest(t)&&(cf(t)==='INCOME_BONUS'||/賞与|ボーナス|期末勤勉|勤勉手当|BONUS/i.test(textOf(t)));
+  const isSalary=t=>!interest(t)&&!isBonus(t)&&(cf(t)==='INCOME_SALARY'||cf(t)==='SALARY'||/給与|俸給|SALARY/i.test(textOf(t)));
+  function incomeKind(t,st){
+    if(interest(t))return 'income';
+    if(isBonus(t))return 'bonus';
+    if(t?.id&&(st?.bonusPlans||[]).some(p=>String(p.actual_transaction_id||'')===String(t.id)))return 'bonus';
+    if(!isSalary(t))return 'income';
+    // Bank descriptions may be identical for salary and bonus. Narrow
+    // statutory payday inference is display-only, never a source edit.
+    const day=iso(t.date),m=day.slice(0,7),month=m.slice(5,7),salary=n(st?.settings?.salary);
+    if(day&&salary>0&&n(t.amount)>=salary&&['06','12'].includes(month)){
+      let bonusDay=dateOf(m,month==='06'?30:10);
+      const dow=new Date(bonusDay+'T12:00:00').getDay();
+      if(dow===0)bonusDay=addDay(bonusDay,-2);
+      if(dow===6)bonusDay=addDay(bonusDay,-1);
+      if(day===bonusDay&&day!==payday(st,m))return 'bonus';
+    }
+    return 'salary';
+  }
   const isBroker=t=>/楽天証券|証券|BROKER|NISA|IDECO|イデコ|積立投資/i.test(
     [textOf(t),t?.subcategory||'',t?.counterparty||''].join(' '));
   const isCashMovement=t=>{
@@ -113,7 +131,7 @@
       seenBank.add(sig);bankCount++;
       const kind=bankKind(t),name=textOf(t)||'銀行明細';
       if(isCashMovement(t)||kind==='transfer'){excludedTransfers+=Math.abs(amount);continue}
-      const row={date,label:name,amount,kind:amount>0?(isSalary(t)?'salary':isBonus(t)?'bonus':'income'):kind,
+      const row={date,label:name,amount,kind:amount>0?incomeKind(t,st):kind,
         source:String(t.source||'銀行'),status:'confirmed',identity:'bank:'+i};
       if(amount>0){add(actual,row);continue}
       bankOut.push({t,row});
@@ -372,7 +390,7 @@
       unverifiedCount:periods.reduce((s,p)=>s+p.pendingPast,0)
     };
   }
-  const api={calculate,annual,period,payday,addMonth,bankKind};
+  const api={calculate,annual,period,payday,addMonth,bankKind,incomeKind};
   window.treasuryLedgerV145=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })();

@@ -132,9 +132,9 @@
   // v161: old v130 expense renderer retired; v148 unified hub is the sole expense screen.
   // v79/v80 provide card baseline and component models; v94 is the final baseline-floor authority.
   injectClassic('./planning-model-v79.js?v=225', 'data-household-planning-model-v79');
-  injectClassic('./planning-ui-v79.js?v=107', 'data-household-planning-ui-v79');
+  injectClassic('./planning-ui-v79.js?v=239', 'data-household-planning-ui-v79');
   injectClassic('./planning-model-v80.js?v=225', 'data-household-planning-model-v80');
-  injectClassic('./planning-ui-v80.js?v=80', 'data-household-planning-ui-v80');
+  injectClassic('./planning-ui-v80.js?v=239', 'data-household-planning-ui-v80');
   // v81 is the card-cycle authority and restores bank balances to the planning dashboard.
   injectClassic('./card-cycle-v81.js?v=226', 'data-household-card-cycle-v81');
   // v97 preserves unsaved draft card selections in annual/fixed editors.

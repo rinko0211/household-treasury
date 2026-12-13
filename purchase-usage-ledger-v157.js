@@ -140,7 +140,7 @@ function calculate(st,month,basis='payday'){
  const rows=[],seenBank=new Set(),seenCash=new Set(),seenPurchase=new Set(),flags=[],bankExpenses=[];
  const subtotals={cashExpenses:0,purchaseEvents:0,directBank:0,ordinary:0,special:0,
    normalFixed:0,normalVariable:0,normalUndetermined:0,
-   debt:0,ideco:0,investment:0,income:0,unresolvedBankFee:0};
+   debt:0,ideco:0,investment:0,income:0,bonusIncome:0,unresolvedBankFee:0};
  const byKind={cash:[],purchase:[],bank:[],debt:[],ideco:[],investment:[],income:[]};
  // Ephemeral lookups: preserve original strict date equality and merchant
  // normalization without persisting new state or changing source records.
@@ -224,17 +224,20 @@ function calculate(st,month,basis='payday'){
      if(kind==='income'){
        // The payroll deposit on the audited period's closing payday belongs
        // to the NEXT cycle. A same-day non-salary refund may still belong here.
-       const isSalary=String(r.cashflow_type||'').toUpperCase()==='INCOME_SALARY';
+       const incomeKind=window.treasuryLedgerV145?.incomeKind?.(r,st)||(String(r.cashflow_type||'').toUpperCase()==='INCOME_SALARY'?'salary':'income');
+       const isSalary=incomeKind==='salary';
        if(p.auditCycle&&date===p.end&&isSalary)continue;
        subtotals.income+=amount;
-       add('income',{kind:'income',identity:'bank:'+i,date,label,amount,source:'銀行入金',status:'confirmed'});
+       if(incomeKind==='bonus')subtotals.bonusIncome+=amount;
+       add('income',{kind:'income',incomeKind,identity:'bank:'+i,date,label,amount,source:'銀行入金',status:'confirmed'});
      }
      continue;
    }
    if(kind==='cardSettlement'||kind==='transfer'||kind==='unclassified')continue;
    if(kind==='debt'){
      subtotals.debt+=-amount;
-     add('debt',{kind:'debt',identity:'bank:'+i,date,label,amount:-amount,source:'銀行・ローン',status:'confirmed'});
+     add('debt',{kind:'debt',identity:'bank:'+i,date,label,amount:-amount,source:'銀行・ローン',status:'confirmed',
+        spendingClass:String(r.spending_class||r.expense_scope||r.ordinary_or_special||'').toUpperCase()==='SPECIAL'||/賞与|ボーナス|BONUS/i.test(label)?'SPECIAL':'NORMAL'});
      continue;
    }
    if(kind==='investment'){
@@ -266,7 +269,7 @@ function calculate(st,month,basis='payday'){
    normalFixed:subtotals.normalFixed,normalVariable:subtotals.normalVariable,
    normalUndetermined:subtotals.normalUndetermined,consumption,
    debt:subtotals.debt,ideco:subtotals.ideco,investment:subtotals.investment,
-   income:subtotals.income,funds,net:subtotals.income-funds,
+   income:subtotals.income,bonusIncome:subtotals.bonusIncome,ordinaryIncome:subtotals.income-subtotals.bonusIncome,funds,net:subtotals.income-funds,
    reviewCount:flags.length,unresolvedBankFee:subtotals.unresolvedBankFee,
    // Current cashflow is deliberately a separate accounting lens.
    usageRows:rows.filter(r=>!['income'].includes(r.kind))

@@ -122,6 +122,8 @@ jobs:
           const simpleExpenseAsset=sourceAsset('simple-expense-import-v213.js',loader);
           assert.ok(fs.readFileSync('simple-expense-import-v213.js','utf8').includes('householdSimpleExpenseImportV213'));
           const expenseAsset=sourceAsset('expense-unified-v148.js',html);
+          const usageAsset=sourceAsset('purchase-usage-ledger-v157.js',html);
+          const treasuryAsset=sourceAsset('treasury-ledger-v145.js',html);
           const personalAsset=sourceAsset('personal-ledger-v186.js',html);
           const loaderAsset=sourceAsset('sync-state-sanitizer-v22.js',html);
           const familyAsset=sourceAsset('family-share-owner-v160.js',html);
@@ -151,12 +153,12 @@ jobs:
           assert.ok(html.includes('data-page="expenses"'));
           assert.ok(!html.includes('monthly-treasury-v142.js?v=146'));
           assert.ok(html.includes('expense-nature-rules-v152.js?v=159'));
-          assert.ok(html.includes('purchase-usage-ledger-v157.js?v=196'));
+          assert.ok(html.includes(usageAsset.slice(2)));
           assert.ok(html.includes('manual-expense-delete-v192.js?v=192'));
           assert.ok(html.includes(personalAsset));
           assert.ok(html.includes(expenseAsset));
-          assert.ok(html.indexOf('expense-nature-rules-v152.js?v=159') < html.indexOf('purchase-usage-ledger-v157.js?v=196'));
-          assert.ok(html.indexOf('purchase-usage-ledger-v157.js?v=196') < html.indexOf(expenseAsset));
+          assert.ok(html.indexOf('expense-nature-rules-v152.js?v=159') < html.indexOf(usageAsset.slice(2)));
+          assert.ok(html.indexOf(usageAsset.slice(2)) < html.indexOf(expenseAsset));
           const cssAsset=(html.match(/expense-unified-v148\.css\?v=\d+/)||[])[0];
           assert.ok(cssAsset,'The unified expense stylesheet needs a versioned link');
           assert.ok(html.includes('ui-modern-v169.css?v=235'));
@@ -185,7 +187,7 @@ jobs:
           assert.ok(fs.readFileSync('family/family.js','utf8').includes('管理アプリの「支出」'));
 
           assert.ok(html.includes(loaderAsset));
-          assert.ok(html.includes('treasury-ledger-v145.js?v=153'));
+          assert.ok(html.includes(treasuryAsset.slice(2)));
           assert.ok(/const CACHE="household-treasury-v\d+-[^"]+"/.test(sw));
           assert.ok(sw.includes(editorAsset));
           assert.ok(sw.includes(appAsset));
@@ -251,7 +253,7 @@ jobs:
           for(const path of [
             loaderAsset.slice(2),
             'expense-nature-rules-v152.js?v=159',
-            'purchase-usage-ledger-v157.js?v=196',
+            usageAsset.slice(2),
             personalAsset.slice(2),
             'manual-expense-delete-v192.js?v=192',
             expenseAsset.slice(2),
@@ -259,7 +261,7 @@ jobs:
             'verified-correction-patch-v149.js?v=161',
             'cycle-audit-reconciliation-v153.js?v=161',
             cycleAsset.slice(2),
-            'treasury-ledger-v145.js?v=153',
+            treasuryAsset.slice(2),
             'mdc-pdf-delta-v144.js?v=212'
           ])assert.ok(sw.includes('./'+path),'PWA cache missing '+path);
           assert.ok(sw.includes('./mdc-cross-source-reconcile-v166.js?v=192'));

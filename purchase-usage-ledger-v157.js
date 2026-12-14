@@ -80,6 +80,9 @@ function buildBankHistoryIndex(st){
    matches.isoDates=matches.every(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date));
  }
  return {
+   confirmed(target,key){
+     return accounts.get(target.account)?.get(key)?.find(x=>x.row!==target&&x.date<String(target.date||'')&&bankKind(x.row)==='debt')?.row||null;
+   },
    previous(target,key){
      // Map uses SameValueZero; the original === comparison rejects NaN.
      if(Number.isNaN(target.account))return null;
@@ -100,6 +103,31 @@ function buildBankHistoryIndex(st){
    }
  };
 }
+// Only confirmed loan recipients + active matching master schedules can
+// explain a changed seasonal repayment. Never infer from amount/date alone.
+function seasonalLoan(r,st,history){
+ const day=iso(r.date),key=recipientKey(r),amt=Math.abs(n(r.amount));
+ if(!day||!key||!amt)return null;
+ const nat=window.householdExpenseNatureV152;
+ const masters=(st.masters?.fixedExpenses||[]).filter(m=>m.active!==false&&m.forecastEnabled!==false&&
+   (String(m.economic_type||'').toUpperCase()==='DEBT_PRINCIPAL'||String(m.expense_scope||'').toUpperCase()==='DEBT'));
+ if(!masters.length||!nat?.masterKey)return null;
+ const prior=history.confirmed(r,key);
+ if(!prior)return null;
+ const regular=masters.filter(m=>['LOAN_PRADO','LOAN_LAPIN'].includes(nat.masterKey(m))&&
+   String(m.cadence||'MONTHLY').toUpperCase()==='MONTHLY'&&n(m.amount)===Math.abs(n(prior.amount)));
+ if(regular.length!==1||amt<=n(regular[0].amount))return null;
+ const car=nat.masterKey(regular[0]).slice(5);
+ const ym=day.slice(0,7),month=Number(ym.slice(5)),d=Number(day.slice(8));
+ const candidates=masters.filter(m=>{
+   const k=nat.masterKey(m),mode=String(m.cadence||'').toUpperCase();
+   const months=mode==='SEMI_FIXED'?(m.activeMonths||m.months||[]):mode==='ANNUAL'?[m.dueMonth||m.paymentMonth||m.annualMonth]:[];
+   return (k===car+'_SUMMER'||k===car+'_WINTER')&&months.map(Number).includes(month)&&
+     Math.abs(d-n(m.dueDay||m.paymentDay||m.day||1))<=5&&n(m.amount)>0&&
+     Math.abs(amt-n(m.amount))<=n(m.amount)*0.25;
+ });
+ return candidates.length===1?candidates[0]:null;
+}
 function bankKindWithHistory(r,st,indexProvider){
  const given=bankKind(r);
  if(given!=='expense'||String(r.cashflow_type||'').toUpperCase()!=='UNKNOWN')return given;
@@ -117,11 +145,15 @@ function bankKindWithHistory(r,st,indexProvider){
  const prevKind=bankKind(previous);
  if(prevKind==='transfer')return 'transfer';
  if(prevKind==='debt'&&Number(previous.amount)===Number(r.amount))return 'debt';
+ if(seasonalLoan(r,st,indexProvider?indexProvider():buildBankHistoryIndex(st)))return 'debt';
  return given;
 }
 function bankClassifier(st){
  let historyIndex=null;
- return r=>bankKindWithHistory(r,st,()=>historyIndex||(historyIndex=buildBankHistoryIndex(st)));
+ const history=()=>historyIndex||(historyIndex=buildBankHistoryIndex(st));
+ const classify=r=>bankKindWithHistory(r,st,history);
+ classify.seasonal=r=>seasonalLoan(r,st,history());
+ return classify;
 }
 function assignedPersonal(r){
  return String(r.expense_bucket_v193||'').toUpperCase()==='PERSONAL'&&
@@ -236,8 +268,9 @@ function calculate(st,month,basis='payday'){
    if(kind==='cardSettlement'||kind==='transfer'||kind==='unclassified')continue;
    if(kind==='debt'){
      subtotals.debt+=-amount;
-     add('debt',{kind:'debt',identity:'bank:'+i,date,label,amount:-amount,source:'銀行・ローン',status:'confirmed',
-        spendingClass:String(r.spending_class||r.expense_scope||r.ordinary_or_special||'').toUpperCase()==='SPECIAL'||/賞与|ボーナス|BONUS/i.test(label)?'SPECIAL':'NORMAL'});
+     const seasonal=classifyBank.seasonal(r);
+     add('debt',{kind:'debt',identity:'bank:'+i,date,label:seasonal?String(seasonal.name)+'（銀行実績）':label,amount:-amount,source:'銀行・ローン',status:'confirmed',
+        spendingClass:seasonal||String(r.spending_class||r.expense_scope||r.ordinary_or_special||'').toUpperCase()==='SPECIAL'||/賞与|ボーナス|BONUS/i.test(label)?'SPECIAL':'NORMAL',seasonalMasterId:seasonal?.id||null});
      continue;
    }
    if(kind==='investment'){

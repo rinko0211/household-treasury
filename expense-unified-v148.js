@@ -349,7 +349,7 @@ function detailPanel(bucket,st){
    }
    markup+='</div>';
  }
- if(bucket.id==='fixed'&&lens==='economic'){
+ if(bucket.id==='fixed'&&lens==='economic'&&scope==='ordinary'){
    const reference=fixedReference(st,month),loans=loanReference(st,month),seasonal=seasonalReference(st,month);
    markup+='<details class="hub-fixed-ref">'+
      '<summary>固定支払マスターの月額内訳（ローン含む・参考） '+yen(reference.total+loans.total)+'</summary>'+

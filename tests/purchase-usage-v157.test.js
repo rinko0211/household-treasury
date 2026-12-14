@@ -259,6 +259,8 @@ eq(api.calculate(edited,'2026-09','payday').consumption,460404,
 console.log('PASS '+tests+' purchase-usage v157 assertions');
 
 {
+ // Use the production master classifier for this fixture, not the generic mock.
+ vm.runInContext(fs.readFileSync('expense-nature-rules-v152.js','utf8'),ctx);
  // Synthetic transfers with different actual and planned seasonal amounts.
  const rec='テスト信用金庫 支店 普通預金 TEST';
  const loan=(date,amount,known=false)=>({date,amount,account:'main',source:'test',description_raw:rec,cashflow_type:known?'DEBT_PRINCIPAL':'UNKNOWN',economic_type:known?'DEBT_PRINCIPAL':'EXPENSE'});

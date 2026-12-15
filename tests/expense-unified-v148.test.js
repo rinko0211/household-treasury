@@ -737,5 +737,32 @@ console.log('PASS '+asserts+' expense unified v148 assertions');
  ok(!root.innerHTML.includes('data-hub-bucket="variable"'),'No daily variable budget in bonus view');
  btn('scope','ordinary');
  ok(root.innerHTML.includes('通常収入（賞与を除く）'),'Ordinary view excludes bonus');
- ok(!root.innerHTML.includes('data-hub-bucket="special"'),'No special bucket in ordinary view');
+ ok(root.innerHTML.includes('data-hub-bucket="special"'),'Ordinary view retains non-bonus special bucket');
+}
+
+{
+ const ul=window.householdUsageLedgerV157;
+ eq(ul.bonusRange('2026-WINTER').end,'2027-05-31','Winter cross-year end');
+ eq(ul.bonusRange('2026-SPRING').end,'2026-12-31','Spring end');
+ eq(ul.bonusKey('2026-11-20'),'2026-WINTER','Overlap defaults to winter');
+ eq(ul.bonusKey('2026-11-20','SPRING'),'2026-SPRING','Explicit spring overlap');
+ eq(ul.bonusKey('2027-03-01','WINTER'),'2026-WINTER','Winter attribution crosses year');
+ const b={settings:{salaryDay:18,salary:500000},cashTransactions:[
+ {date:'2026-06-30',amount:600000,economic_type:'INCOME',cashflow_type:'INCOME_BONUS',description_raw:'賞与'},
+ {date:'2026-12-10',amount:700000,economic_type:'INCOME',cashflow_type:'INCOME_BONUS',description_raw:'賞与'},
+ {date:'2026-12-11',amount:-90000,economic_type:'DEBT_PRINCIPAL',cashflow_type:'DEBT_PRINCIPAL',description_raw:'冬ボーナス返済'}
+ ],cashExpenses:[
+ {id:'ordinary-special',date:'2026-12-01',description:'特別費',amount:1000,economic_type:'EXPENSE',spending_class:'SPECIAL'},
+ {id:'winter',date:'2026-12-02',description:'冬の購入',amount:2000,economic_type:'EXPENSE',spending_class:'SPECIAL',bonus_period_v241:'2026-WINTER'},
+ {id:'spring',date:'2026-12-03',description:'春の購入',amount:3000,economic_type:'EXPENSE',spending_class:'SPECIAL',bonus_period_v241:'2026-SPRING'},
+ {id:'next-year',date:'2027-05-31',description:'冬の購入',amount:4000,economic_type:'EXPENSE',spending_class:'SPECIAL',bonus_period_v241:'2026-WINTER'}],purchaseEvents:[]};
+ const before=JSON.stringify(b),sum=x=>x.reduce((v,g)=>v+g.amount,0);
+ const scope=k=>{const u=ul.calculate(b,'2026-12','calendar',ul.bonusRange(k));return {total:sum(app.bonusBuckets(app.usageBuckets(u,b,true),k)),income:u.byKind.income.filter(x=>x.bonusPeriod===k).reduce((v,x)=>v+x.amount,0)}};
+ eq(scope('2026-WINTER').total,96000,'Winter includes only winter purchases and seasonal debt');
+ eq(scope('2026-WINTER').income,700000,'Winter income once');
+ eq(scope('2026-SPRING').total,3000,'Overlap spring never double counts winter');
+ eq(scope('2026-SPRING').income,600000,'Spring excludes winter income');
+ const u=ul.calculate(b,'2026-12','calendar');
+ eq(sum(app.bonusBuckets(app.usageBuckets(u,b,true),null)),1000,'Ordinary special remains in monthly ledger');
+ eq(JSON.stringify(b),before,'No source mutation');
 }

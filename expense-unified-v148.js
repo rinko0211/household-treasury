@@ -68,7 +68,7 @@ function loanReference(st,viewMonth){
 }
 function fixedReference(st,viewMonth){return referenceFor(st,viewMonth,false)}
 function seasonalReference(st,viewMonth){return referenceFor(st,viewMonth,true)}
-let cycle='payday',lens='economic',scope='ordinary',month='',openBucket='',openCategory='',openSubcategory='',groups=[],annualOpen=false,reviewOpen=false;
+let cycle='payday',lens='economic',scope='ordinary',bonusSelection='',month='',openBucket='',openCategory='',openSubcategory='',groups=[],annualOpen=false,reviewOpen=false;
 let currentDetailBucket=null,currentDetailState=null;
 function budgetReference(st,viewMonth){
  const fixed=fixedReference(st,viewMonth),loans=loanReference(st,viewMonth);
@@ -181,6 +181,14 @@ function scopedBuckets(buckets,special){
    const items=g.items.filter(x=>(g.id==='special'||x.spendingClass==='SPECIAL')===special);
    return {...g,items,amount:items.reduce((v,x)=>v+n(x.amount),0)};
  }).filter(g=>!special||g.items.length);
+}
+// Keep ordinary special costs in the monthly view. Only explicit bonus
+// allocations or identified bonus loan repayments enter the seasonal view.
+function bonusBuckets(buckets,key){
+ return buckets.map(g=>{
+   const items=g.items.filter(x=>key?x.bonusPeriod===key:!x.bonusPeriod);
+   return {...g,items,amount:items.reduce((v,x)=>v+n(x.amount),0)};
+ }).filter(g=>!key||g.items.length);
 }
 function orderDetailsByUsageDay(items){
  return [...(items||[])].sort((a,b)=>detailUsageDay(b).localeCompare(detailUsageDay(a)));
@@ -397,16 +405,18 @@ function render(){
  const ul=window.householdUsageLedgerV157;
  if(!ul){$('expenseHubV148').innerHTML='<div class="hub-note">利用日基準の集計処理を読み込み中です。</div>';return false}
  const economic=lens==='economic';
- const usage=ul.calculate(st,month,cycle);
+ const specialView=economic&&scope==='special';
+ if(specialView&&!bonusSelection)bonusSelection=ul.bonusKey(localDate());
+ const bonusRange=specialView?ul.bonusRange(bonusSelection):null;
+ const usage=ul.calculate(st,month,cycle,bonusRange);
  // Bank flow is only needed for the cash-outflow view; the default
  // purchase-date view must not scan all bank records twice.
  const bank=economic?null:ul.bankFlow(st,month,cycle);
  const p=economic?usage:bank;
  const personal=economic?window.householdPersonalLedgerV186?.presentation?.(st,usage):null;
  const complete=economic?usageBuckets(usage,st,true,personal):bank.buckets;
- const specialView=economic&&scope==='special';
- const all=economic?scopedBuckets(complete,specialView):complete;
- if(specialView){const loans=all.find(g=>g.id==='fixed');if(loans)loans.label='賞与払い・特別ローン';}
+ const all=economic?bonusBuckets(complete,bonusRange?.key):complete;
+ if(specialView){const loans=all.find(g=>g.id==='fixed');if(loans)loans.label='ボーナス払い・ローン';}
  // Existing matched canonical purchases already contributed to funds.
  // An owner-only personal expense adds only its unmatched portion.
  const consumption=economic?all.flatMap(g=>g.items).filter(x=>!['debt','ideco','investment'].includes(x.kind)).reduce((v,x)=>v+n(x.amount),0):0;
@@ -417,8 +427,9 @@ function render(){
    .reduce((sum,x)=>sum+n(x.amount),0);
  const ordinary=usage.ordinary-(personal?.matchedOrdinary||0)-allocatedNormal;
  const total=all.reduce((v,g)=>v+g.amount,0);
- const income=economic?(specialView?n(usage.bonusIncome):n(usage.income)-n(usage.bonusIncome)):usage.income;
- const visibleFlags=economic?usage.flags.filter(x=>(x.spendingClass==='SPECIAL')===specialView):[];
+ const income=economic?(specialView?usage.byKind.income.filter(x=>x.bonusPeriod===bonusSelection).reduce((v,x)=>v+n(x.amount),0):n(usage.income)-n(usage.bonusIncome)):usage.income;
+ const visibleRow=x=>specialView?x.bonusPeriod===bonusSelection:!x.bonusPeriod;
+ const visibleFlags=economic?usage.flags.filter(visibleRow):[];
  const difference=income-total,ratio=income>0?total*100/income:null;
  // When income has not been imported for the current cycle, keep the
  // category composition bar useful by using total spending as its basis.
@@ -433,29 +444,30 @@ function render(){
    return m?window.householdExpenseBudgetV203?.progress?.(m,bucket.label)||'':'';
  };
  const root=$('expenseHubV148');
- let html='<div class="hub-card"><div class="hub-period"><div class="hub-title">月次支出サマリー</div>'+
+ let html='<div class="hub-card"><div class="hub-period"><div class="hub-title">'+(specialView?'ボーナス収支':'月次支出サマリー')+'</div>'+
+ (specialView?'<div class="hub-toolbar"><label>対象年 <input id="hubBonusYearV241" type="number" min="2000" max="2100" value="'+bonusRange.year+'" class="hub-month"></label></div></div><div class="hub-toolbar"><button type="button" class="hub-toggle" data-hub-season="WINTER" aria-pressed="'+(bonusRange.season==='WINTER')+'">冬ボーナス（11〜5月）</button><button type="button" class="hub-toggle" data-hub-season="SPRING" aria-pressed="'+(bonusRange.season==='SPRING')+'">春ボーナス（6〜12月）</button></div>':
  '<div class="hub-toolbar"><button type="button" class="hub-arrow" id="hubPrevV148" aria-label="前月">‹</button>'+
  '<input id="hubMonthV148" aria-label="対象月" class="hub-month" type="month" value="'+esc(month)+'">'+
  '<button type="button" class="hub-arrow" id="hubNextV148" aria-label="翌月">›</button></div></div>'+
  '<div class="hub-muted" style="margin:12px 0 5px">集計サイクル</div><div class="hub-toolbar">'+
  '<button type="button" class="hub-toggle" data-hub-cycle="payday" aria-pressed="'+(cycle==='payday')+'">給与サイクル</button>'+
- '<button type="button" class="hub-toggle" data-hub-cycle="calendar" aria-pressed="'+(cycle==='calendar')+'">暦月（1日〜末日）</button></div>'+
+ '<button type="button" class="hub-toggle" data-hub-cycle="calendar" aria-pressed="'+(cycle==='calendar')+'">暦月（1日〜末日）</button></div>')+
  '<div class="hub-muted" style="margin:13px 0 5px">集計の見方（初期表示は利用日基準）</div><div class="hub-toolbar">'+
  '<button type="button" class="hub-toggle" data-hub-lens="economic" aria-pressed="'+economic+'">消費・購入額（利用日ベース）</button>'+
  '<button type="button" class="hub-toggle" data-hub-lens="cash" aria-pressed="'+(!economic)+'">口座資金流出（引落日ベース）</button></div>'+
- (economic?'<div class="hub-toolbar" style="margin-top:12px"><button type="button" class="hub-toggle" data-hub-scope="ordinary" aria-pressed="'+(!specialView)+'">通常収支</button><button type="button" class="hub-toggle" data-hub-scope="special" aria-pressed="'+specialView+'">ボーナス・特別収支</button></div>':'')+
+ (economic?'<div class="hub-toolbar" style="margin-top:12px"><button type="button" class="hub-toggle" data-hub-scope="ordinary" aria-pressed="'+(!specialView)+'">通常収支</button><button type="button" class="hub-toggle" data-hub-scope="special" aria-pressed="'+specialView+'">ボーナス収支</button></div>':'')+
  '<p class="hub-muted" style="margin:12px 0 0">'+esc(p.start)+' 〜 '+esc(p.end)+' / '+
- (cycle==='payday'?'給与サイクル':'暦月')+
+ (specialView?'賞与適用期間':cycle==='payday'?'給与サイクル':'暦月')+
  (usage.auditCycle&&economic?' ・ 監査サイクル明示帰属を適用':'')+'</p></div>';
  html+='<div class="hub-card">'+
  '<div class="hub-overview">'+
- '<div class="hub-totals"><span>'+(economic?(specialView?'特別支出・資金用途合計':'通常支出・資金用途合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
- '<div class="hub-totals hub-balance"><span>'+(economic?(specialView?'期間内の特別収支':'通常収支'):'確認済み入金との差（口座移動を含む）')+'</span>'+
+ '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
+ '<div class="hub-totals hub-balance"><span>'+(economic?(specialView?'ボーナス残額':'通常収支'):'確認済み入金との差（口座移動を含む）')+'</span>'+
  '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>'+
  '</div>'+
  '<div class="hub-muted">'+(economic?'実際に購入・使用した金額と、消費ではないローン・投資拠出を分離':'銀行口座から実際に出金された金額。消費・生活費の統計ではありません')+'</div>'+
  '<div class="hub-totals"><span>'+(economic?(specialView?'賞与入金（銀行実績）':'通常収入（賞与を除く）'):'確認済み収入')+'</span><b>'+yen(income)+'</b></div>'+
- (specialView?'<p class="hub-muted">この期間の賞与と特別費・賞与払いを表示します。前期間からの繰越や使途予約とは別です。給与表記の賞与は支給日等で推定分類する場合があります。</p>':'')+
+ (specialView?'<p class="hub-muted">指定した賞与とボーナス区分の実績のみ。通常の特別費は含めません。11・12月は冬を既定とし、明細編集で春を選択できます。使途予約とは別です。</p>':'')+
  '<div class="hub-tablehead"><span>'+ (economic?'消費・資金用途':'銀行引落・資金移動') +'</span><span>金額</span></div>';
  if(economic&&!specialView)html+='<div class="hub-totals"><span>通常の消費・生活費（ローンを除く）</span><b>'+yen(ordinary)+'</b></div>';
  currentDetailBucket=all.find(b=>b.id===openBucket)||null;
@@ -477,12 +489,12 @@ function render(){
  '<div class="hub-progress" role="img" aria-label="'+(economic?'資金用途構成':'銀行資金流出構成')+'">'+bars.html+'</div>'+
  '<div class="hub-legend">'+bars.legend+'</div>';
  if(economic){
-   const scopedCash=usage.byKind.cash.filter(x=>(x.spendingClass==='SPECIAL')===specialView);
+   const scopedCash=usage.byKind.cash.filter(visibleRow);
    const noDate=scopedCash.filter(x=>!x.date);
    const provisional=scopedCash.filter(x=>x.provisional&&x.date);
    const sum=x=>x.reduce((v,r)=>v+r.amount,0);
    html+='<p class="hub-muted" style="margin-top:12px">現金・商品券等 '+yen(sum(scopedCash))+
-     '／カード利用 '+yen(sum(usage.byKind.purchase.filter(x=>(x.spendingClass==='SPECIAL')===specialView)))+'／口座直接支出 '+yen(sum(usage.byKind.bank.filter(x=>(x.spendingClass==='SPECIAL')===specialView)))+'</p>';
+     '／カード利用 '+yen(sum(usage.byKind.purchase.filter(visibleRow)))+'／口座直接支出 '+yen(sum(usage.byKind.bank.filter(visibleRow)))+'</p>';
    if(noDate.length||provisional.length)html+='<p class="hub-muted">監査サイクル帰属：日付未確定 '+
      yen(sum(noDate))+'（'+noDate.length+'件）、仮記帳 '+yen(sum(provisional))+'（'+provisional.length+'件）。購入日は確定していません。</p>';
    if(!specialView&&usage.unresolvedBankFee)html+='<p class="hub-muted" style="color:#ffbe6b">未解決銀行手数料 '+
@@ -552,7 +564,7 @@ function render(){
  // Do not scan the entire annual ledger while the yearly details are closed.
  // Opening the disclosure computes only this subpanel, without repainting
  // the monthly expense chart or rebuilding its drilldown.
- html+='<details class="hub-card" id="hubAnnualV148"'+(annualOpen?' open':'')+'>'+
+ if(!specialView)html+='<details class="hub-card" id="hubAnnualV148"'+(annualOpen?' open':'')+'>'+
    '<summary style="cursor:pointer;font-weight:750">年間の収支を見る（'+esc(month.slice(0,4))+'年）</summary>'+
    '<div id="hubAnnualValuesV213">'+(annualOpen?yearValuesHtml(st):'<p class="hub-muted">開くと年間の支出・収入を計算します。</p>')+'</div></details>';
  root.innerHTML=html;
@@ -626,6 +638,9 @@ function bind(root,reviewFlags=[],reviewState=null){
    if(scope===btn.dataset.hubScope)return;
    scope=btn.dataset.hubScope;openBucket='';openCategory='';openSubcategory='';render();
  }));
+ const year=$('hubBonusYearV241');
+ year?.addEventListener('change',()=>{const y=Number(year.value);if(Number.isInteger(y)&&y>=2000&&y<=2100){bonusSelection=y+'-'+bonusSelection.split('-')[1];openBucket='';openCategory='';openSubcategory='';render()}});
+ root.querySelectorAll('[data-hub-season]').forEach(btn=>btn.addEventListener('click',()=>{bonusSelection=bonusSelection.slice(0,4)+'-'+btn.dataset.hubSeason;openBucket='';openCategory='';openSubcategory='';render()}));
  const date=$('hubMonthV148');
  date?.addEventListener('change',()=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(date.value)){
    month=date.value;openBucket='';openCategory='';openSubcategory='';render();
@@ -698,6 +713,6 @@ function boot(){
  window.addEventListener('focus',()=>{if($('expenses')?.classList.contains('active'))render()});
  if($('expenses')?.classList.contains('active'))render();
 }
-window.householdExpenseUnifiedV148={mount,render,calculate,usageBuckets,subgroups,categoryGroups,orderDetailsByUsageDay,rowDetails,fixedReference,seasonalReference,budgetReference,masterNature,loanReference,captureEditContext,restoreEditContext,scopedBuckets,getSelection:()=>({cycle,lens,scope,month,openBucket,openCategory,openSubcategory})};
+window.householdExpenseUnifiedV148={mount,render,calculate,usageBuckets,subgroups,categoryGroups,orderDetailsByUsageDay,rowDetails,fixedReference,seasonalReference,budgetReference,masterNature,loanReference,captureEditContext,restoreEditContext,scopedBuckets,bonusBuckets,getSelection:()=>({cycle,lens,scope,bonusSelection,month,openBucket,openCategory,openSubcategory})};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else setTimeout(boot,0);
 })();

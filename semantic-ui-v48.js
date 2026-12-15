@@ -7,7 +7,7 @@
   const sem=()=>window.householdSemanticV47;
   const ECON=['EXPENSE','INCOME','TRANSFER','INVESTMENT','DEBT_PRINCIPAL','DEBT_INTEREST'];
   const ECON_LABEL={EXPENSE:'支出',INCOME:'収入',TRANSFER:'資金移動',INVESTMENT:'投資',DEBT_PRINCIPAL:'借入元本返済',DEBT_INTEREST:'利息・手数料',UNKNOWN:'未判定'};
-  const SPEND_LABEL={NORMAL:'通常費',SPECIAL:'特別費'};
+  const SPEND_LABEL={NORMAL:'通常費',SPECIAL:'特別費',BONUS:'ボーナス'};
   const ROUTES=['DIRECT','CARD','TRACK_ONLY'];
   const ROUTE_LABEL={DIRECT:'口座・現金から直接',CARD:'カード請求に含む',TRACK_ONLY:'管理のみ'};
   let busy=false,timer=null,observer=null;
@@ -19,7 +19,7 @@
   }
   function categoryPath(o){return o?.category?`${categoryLabel(o.category)}${o.subcategory?` > ${subLabel(o.category,o.subcategory)}`:''}`:'カテゴリなし'}
   function semanticLabel(o){
-    const e=String(o?.economic_type||'UNKNOWN');if(e==='EXPENSE')return `${SPEND_LABEL[o.spending_class]||'通常費'} · ${categoryPath(o)}`;return ECON_LABEL[e]||e
+    const e=String(o?.economic_type||'UNKNOWN');if(e==='EXPENSE')return `${(o.bonus_period_v241&&o.bonus_period_v241!=='NONE'?'ボーナス':SPEND_LABEL[o.spending_class]||'通常費')} · ${categoryPath(o)}`;return ECON_LABEL[e]||e
   }
   function recordName(kind,o){
     if(kind==='purchase'||kind==='billing')return o.merchant_raw||o.merchant_normalized||'カード利用';
@@ -346,7 +346,7 @@
   }
   function ensureTransactionEditor(){
     let m=$('transactionEditorV108');if(m)return m;m=document.createElement('div');m.id='transactionEditorV108';m.style.cssText=EDITOR_OVERLAY_STYLE;
-    m.innerHTML=`<div class="card v208-edit-dialog" style="max-width:720px;margin:5vh auto"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><div class="title" id="transactionEditorTitleV108" style="margin:0"></div><div class="tiny" id="transactionEditorMetaV108"></div></div><button type="button" class="btn secondary" data-v108-tx-close>閉じる</button></div><div id="transactionEditorRawV110"></div><div class="form v208-editor-form" style="gap:8px;margin-top:12px"><div class="field"><label>お金の性質</label><select id="transactionEditorEconV108">${ECON.map(x=>`<option value="${x}">${ECON_LABEL[x]}</option>`).join('')}</select></div><div class="field"><label>通常 / 特別</label><select id="transactionEditorSpendV108"><option value="NORMAL">通常費</option><option value="SPECIAL">特別費</option></select></div><div class="field"><label>支出区分（固定費・変動費・個人費）</label><select id="transactionEditorNatureV159"><option value="AUTO">自動判定</option><option value="FIXED">固定費</option><option value="VARIABLE">変動費</option><option value="PERSONAL">個人費</option><option value="REVIEW">未確定・要確認</option></select></div><div class="field" id="transactionEditorPersonalOwnerFieldV193" style="display:none"><label>個人費の対象</label><select id="transactionEditorPersonalOwnerV193"><option value="">妻・本人を選択</option><option value="wife">妻</option><option value="self">本人</option></select></div><div class="field"><label>カテゴリ</label><select id="transactionEditorCatV108"></select></div><div class="field"><label>サブカテゴリ</label><select id="transactionEditorSubV108"></select></div><div class="field" id="transactionEditorTopupFieldV165" style="display:none"><label>チャージ・資金移動の確認</label><select id="transactionEditorTopupV165"><option value="PENDING">保留（要確認のまま）</option><option value="EXPENSE">買い物・支出と確認</option><option value="TRANSFER">チャージ・資金移動と確認（支出から除外）</option></select></div></div><div class="note" style="margin-top:10px">自分の口座間移動やカード支払用の資金移動は「資金移動」にすると、支出集計から除外されます。</div><p id="transactionSaveFeedbackV184" role="alert" class="note" style="margin-top:10px" hidden></p><div class="controls" style="margin-top:12px"><button type="button" class="btn" data-v108-tx-save>保存</button><button type="button" class="btn secondary" data-v108-tx-next>保存して次へ</button><button type="button" class="btn secondary" data-v108-tx-remember>保存して記憶</button></div></div>`;
+    m.innerHTML=`<div class="card v208-edit-dialog" style="max-width:720px;margin:5vh auto"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><div class="title" id="transactionEditorTitleV108" style="margin:0"></div><div class="tiny" id="transactionEditorMetaV108"></div></div><button type="button" class="btn secondary" data-v108-tx-close>閉じる</button></div><div id="transactionEditorRawV110"></div><div class="form v208-editor-form" style="gap:8px;margin-top:12px"><div class="field"><label>お金の性質</label><select id="transactionEditorEconV108">${ECON.map(x=>`<option value="${x}">${ECON_LABEL[x]}</option>`).join('')}</select></div><div class="field"><label>支出区分（通常・特別・ボーナス）</label><select id="transactionEditorSpendV108"><option value="NORMAL">通常費</option><option value="SPECIAL">特別費</option><option value="BONUS_WINTER">ボーナス（冬・11〜5月）</option><option value="BONUS_SPRING">ボーナス（春・6〜12月）</option></select></div><div class="field"><label>支出区分（固定費・変動費・個人費）</label><select id="transactionEditorNatureV159"><option value="AUTO">自動判定</option><option value="FIXED">固定費</option><option value="VARIABLE">変動費</option><option value="PERSONAL">個人費</option><option value="REVIEW">未確定・要確認</option></select></div><div class="field" id="transactionEditorPersonalOwnerFieldV193" style="display:none"><label>個人費の対象</label><select id="transactionEditorPersonalOwnerV193"><option value="">妻・本人を選択</option><option value="wife">妻</option><option value="self">本人</option></select></div><div class="field"><label>カテゴリ</label><select id="transactionEditorCatV108"></select></div><div class="field"><label>サブカテゴリ</label><select id="transactionEditorSubV108"></select></div><div class="field" id="transactionEditorTopupFieldV165" style="display:none"><label>チャージ・資金移動の確認</label><select id="transactionEditorTopupV165"><option value="PENDING">保留（要確認のまま）</option><option value="EXPENSE">買い物・支出と確認</option><option value="TRANSFER">チャージ・資金移動と確認（支出から除外）</option></select></div></div><div class="note" style="margin-top:10px">自分の口座間移動やカード支払用の資金移動は「資金移動」にすると、支出集計から除外されます。</div><p id="transactionSaveFeedbackV184" role="alert" class="note" style="margin-top:10px" hidden></p><div class="controls" style="margin-top:12px"><button type="button" class="btn" data-v108-tx-save>保存</button><button type="button" class="btn secondary" data-v108-tx-next>保存して次へ</button><button type="button" class="btn secondary" data-v108-tx-remember>保存して記憶</button></div></div>`;
     document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.closest?.('[data-v108-tx-close]'))closeTransactionEditor();if(e.target.closest?.('[data-v108-tx-save]'))saveTransactionEditor(false,false);if(e.target.closest?.('[data-v108-tx-next]'))saveTransactionEditor(false,true);if(e.target.closest?.('[data-v108-tx-remember]'))saveTransactionEditor(true,false)});$('transactionEditorRawV110').addEventListener('change',e=>{if(['transactionCashCardMasterV178','transactionRawDateV110'].includes(e.target?.id))refreshCashCardHint()});$('transactionEditorEconV108').addEventListener('change',syncTransactionEditor);$('transactionEditorNatureV159').addEventListener('change',syncTransactionEditor);$('transactionEditorCatV108').addEventListener('change',()=>{
     $('transactionEditorSubV108').innerHTML=subOptions($('transactionEditorCatV108').value,$('transactionEditorSubV108').value);
     if($('transactionEditorCatV108').value==='PERSONAL'&&$('transactionEditorNatureV159').value==='AUTO'){
@@ -359,7 +359,7 @@
   }
   function syncTransactionEditor(){
     const expense=$('transactionEditorEconV108')?.value==='EXPENSE';
-    for(const id of ['transactionEditorSpendV108','transactionEditorNatureV159','transactionEditorCatV108','transactionEditorSubV108'])if($(id))$(id).disabled=!expense;
+    for(const id of ['transactionEditorSpendV108','transactionEditorNatureV159','transactionEditorCatV108','transactionEditorSubV108'])if($(id))$(id).disabled=id==='transactionEditorSpendV108'?!(expense||String($('transactionEditorEconV108')?.value||'').startsWith('DEBT_')):!expense;
     const ownerField=$('transactionEditorPersonalOwnerFieldV193');
     if(ownerField)ownerField.style.display=expense&&$('transactionEditorNatureV159')?.value==='PERSONAL'?'':'none';
     if($('transactionEditorPersonalOwnerV193'))$('transactionEditorPersonalOwnerV193').disabled=!expense;
@@ -385,6 +385,7 @@
   }
   function openTransactionEditor(kind,id,options=null){
     const st=stateNow(),o=findRecord(st,kind,id);if(!o)return;ensureTransactionEditor();const econ=String(o.economic_type||'UNKNOWN'),sp=String(o.spending_class||'NORMAL'),cat=o.category||'',sub=o.subcategory||'OTHER';
+    const currentBonus=window.householdUsageLedgerV157?.bonusForRecord?.(st,o,recordDate(kind,o),kind)||'';
     const m=$('transactionEditorV108'),inlineHost=options?.inlineHost;
     if(inlineHost?.isConnected){
       inlineHost.appendChild(m);
@@ -405,7 +406,7 @@
     const topup=$('transactionEditorTopupFieldV165');
     if(topup)topup.style.display=o.potential_prepaid_topup===true?'':'none';
     if($('transactionEditorTopupV165'))$('transactionEditorTopupV165').value='PENDING';
-    $('transactionEditorEconV108').value=ECON.includes(econ)?econ:'EXPENSE';$('transactionEditorSpendV108').value=sp==='SPECIAL'?'SPECIAL':'NORMAL';$('transactionEditorNatureV159').value=['FIXED','VARIABLE','PERSONAL','REVIEW'].includes(String(o.expense_bucket_v193||'').toUpperCase())?String(o.expense_bucket_v193).toUpperCase():['FIXED','VARIABLE','REVIEW'].includes(String(o.cost_nature||o.cost_behavior||o.fixed_variable_class||'').toUpperCase())?String(o.cost_nature||o.cost_behavior||o.fixed_variable_class).toUpperCase():String(o.category||'').toUpperCase()==='PERSONAL'?'PERSONAL':'AUTO';$('transactionEditorPersonalOwnerV193').value=['wife','self'].includes(String(o.personal_owner_v193||''))?String(o.personal_owner_v193):'';$('transactionEditorCatV108').innerHTML=catOptions(cat);$('transactionEditorCatV108').value=cat;$('transactionEditorSubV108').innerHTML=subOptions(cat,sub);syncTransactionEditor();m.style.display='block';if(kind==='cash_expense')refreshCashCardHint()
+    $('transactionEditorEconV108').value=ECON.includes(econ)?econ:'EXPENSE';$('transactionEditorSpendV108').value=currentBonus?'BONUS_'+currentBonus.split('-')[1]:sp==='SPECIAL'?'SPECIAL':'NORMAL';$('transactionEditorNatureV159').value=['FIXED','VARIABLE','PERSONAL','REVIEW'].includes(String(o.expense_bucket_v193||'').toUpperCase())?String(o.expense_bucket_v193).toUpperCase():['FIXED','VARIABLE','REVIEW'].includes(String(o.cost_nature||o.cost_behavior||o.fixed_variable_class||'').toUpperCase())?String(o.cost_nature||o.cost_behavior||o.fixed_variable_class).toUpperCase():String(o.category||'').toUpperCase()==='PERSONAL'?'PERSONAL':'AUTO';$('transactionEditorPersonalOwnerV193').value=['wife','self'].includes(String(o.personal_owner_v193||''))?String(o.personal_owner_v193):'';$('transactionEditorCatV108').innerHTML=catOptions(cat);$('transactionEditorCatV108').value=cat;$('transactionEditorSubV108').innerHTML=subOptions(cat,sub);syncTransactionEditor();m.style.display='block';if(kind==='cash_expense')refreshCashCardHint()
   }
   function closeTransactionEditor(){
     const m=$('transactionEditorV108');if(!m)return;
@@ -444,7 +445,7 @@
     window.alert?.(message);
   }
   function saveTransactionEditor(remember,advance=false){
-    const m=$('transactionEditorV108'),st=stateNow(),kind=m?.dataset.kind,id=m?.dataset.id,o=findRecord(st,kind,id);if(!o)return;let econ=$('transactionEditorEconV108').value;const spend=$('transactionEditorSpendV108').value,cat=$('transactionEditorCatV108').value||null,sub=$('transactionEditorSubV108').value||null;
+    const m=$('transactionEditorV108'),st=stateNow(),kind=m?.dataset.kind,id=m?.dataset.id,o=findRecord(st,kind,id);if(!o)return;let econ=$('transactionEditorEconV108').value;const selectedSpend=$('transactionEditorSpendV108').value,spend=selectedSpend.startsWith('BONUS_')?'SPECIAL':selectedSpend,cat=$('transactionEditorCatV108').value||null,sub=$('transactionEditorSubV108').value||null;
     const bucket=$('transactionEditorNatureV159')?.value||'AUTO';
     const owner=String($('transactionEditorPersonalOwnerV193')?.value||'');
     if(econ==='EXPENSE'&&bucket==='PERSONAL'&&!['wife','self'].includes(owner))
@@ -453,11 +454,17 @@
     const topupDecision=pendingTopup?($('transactionEditorTopupV165')?.value||'PENDING'):'NONE';
     if(topupDecision==='EXPENSE'||topupDecision==='TRANSFER')econ=topupDecision;
     if(econ==='EXPENSE'&&!cat)return alert('支出の場合はカテゴリを選択してください。');
+    const bonusChosen=selectedSpend.startsWith('BONUS_');
+    const dateForBonus=kind==='cash_expense'?($('transactionRawDateV110')?.value||o.date):recordDate(kind,o);
+    const bonusKey=bonusChosen?window.householdUsageLedgerV157?.bonusKey?.(dateForBonus,selectedSpend.slice(6)):'';
+    if(bonusChosen&&(!bonusKey||!(econ==='EXPENSE'||econ.startsWith('DEBT_'))))return alert('指定した賞与の適用期間と支出日を確認してください。');
+    if(bonusChosen&&remember)return alert('ボーナス区分はこの明細だけに保存してください。');
 
     // A cashExpense belongs to a different collection from a card purchase.
     // Use an immutable migration so the backup precedes the ledger transition.
     const chosenPayment=kind==='purchase'?String($('transactionCardMasterV176')?.value||''):'';
     if(chosenPayment==='__CASH__'){
+      if(bonusChosen||o.bonus_period_v241&&o.bonus_period_v241!=='NONE')return alert('支払方法変更とボーナス区分変更は別々に保存してください。');
       const editContext=m._editContext,nextRecord=advance?editContext?.next:null;
       return commitCardToCash(st,{
         id,date:o.purchase_date,description:o.merchant_raw||o.merchant_normalized||'',
@@ -475,6 +482,7 @@
     }
     const cashCardId=kind==='cash_expense'?String($('transactionCashCardMasterV178')?.value||''):'';
     if(cashCardId){
+      if(bonusChosen||o.bonus_period_v241&&o.bonus_period_v241!=='NONE')return alert('支払方法変更とボーナス区分変更は別々に保存してください。');
       const engine=window.householdCashCardReclassV178;
       if(!engine?.plan)return alert('現金→カード修正機能を読み込めません。再読み込みしてください。');
       let planned;
@@ -511,6 +519,7 @@
     if(kind==='cash_expense'){const d=$('transactionRawDateV110')?.value||'',n=$('transactionRawNameV110')?.value.trim()||'',a=Number($('transactionRawAmountV110')?.value);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!n||!Number.isFinite(a)||a<=0)return alert('日付・内容・金額を確認してください。');o.date=d;o.description=n;o.amount=Math.abs(a)}
     const actions={economic_type:econ,spending_class:econ==='EXPENSE'?spend:null,category:econ==='EXPENSE'?cat:null,subcategory:econ==='EXPENSE'?sub:null},name=recordName(kind,o),now=new Date().toISOString();
     o.economic_type=actions.economic_type;o.spending_class=actions.spending_class;o.category=actions.category;o.subcategory=actions.subcategory;o.expense_scope=econ==='EXPENSE'?spend:econ==='INVESTMENT'?'INVESTMENT':econ.startsWith('DEBT_')?'DEBT':econ==='TRANSFER'?'TRANSFER':econ==='INCOME'?'INCOME':null;o.ordinary_or_special=o.expense_scope;o.confidence=1;o.review_status=topupDecision==='PENDING'?'NEEDS_REVIEW':'RESOLVED';o.reviewed_at=now;o.semantic_manual_override=!remember;
+    o.bonus_period_v241=bonusKey||'NONE';
     if(topupDecision==='EXPENSE'||topupDecision==='TRANSFER')o.potential_prepaid_topup=false;o.semantic_transaction_edit_version=108;
     // Fixed/variable is orthogonal to NORMAL/SPECIAL and economic_type.
     const chosenNature=$('transactionEditorNatureV159')?.value||'AUTO';

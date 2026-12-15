@@ -167,8 +167,37 @@ function isReview(r,classification){
  return ['NEEDS_REVIEW','PENDING','OPEN','UNREVIEWED','REVIEW_REQUIRED'].includes(status)||
    classification==='REVIEW'||r.potential_prepaid_topup===true;
 }
-function calculate(st,month,basis='payday'){
- const p=period(st,month,basis),classifyBank=bankClassifier(st);
+// Bonus accounting has its own explicit period identity. November and
+// December are shared eligibility months, never shared accounting rows.
+function bonusRange(key){
+ const m=String(key||'').match(/^(\d{4})-(WINTER|SPRING)$/);
+ if(!m)return null;
+ const y=Number(m[1]),winter=m[2]==='WINTER';
+ return {key:m[0],year:y,season:m[2],start:winter?y+'-11-01':y+'-06-01',end:winter?(y+1)+'-05-31':y+'-12-31'};
+}
+function bonusKey(date,season){
+ const d=iso(date);if(!d)return '';
+ const y=Number(d.slice(0,4)),m=Number(d.slice(5,7));
+ const chosen=season|| (m>=6&&m<=10?'SPRING':'WINTER');
+ const k=(chosen==='WINTER'&&m<=5?y-1:y)+'-'+chosen;
+ const range=bonusRange(k);return range&&d>=range.start&&d<=range.end?k:'';
+}
+function assignedBonus(r,date,automatic=false){
+ const explicit=String(r?.bonus_period_v241||'');
+ if(explicit==='NONE')return '';
+ if(explicit){const q=bonusRange(explicit);return q&&date>=q.start&&date<=q.end?explicit:''}
+ // Legacy ordinary SPECIAL is not a bonus. Only confirmed seasonal debt
+ // (or a debt explicitly labelled bonus) is automatically assigned.
+ return automatic?bonusKey(date):'';
+}
+function bonusForRecord(st,r,date,kind){
+ if(kind!=='cash'||r.bonus_period_v241)return assignedBonus(r,date);
+ const classifier=bankClassifier(st);
+ return assignedBonus(r,date,classifier(r)==='debt'&&
+  (!!classifier.seasonal(r)||/賞与|ボーナス|BONUS/i.test(r.description_raw||r.description||'')));
+}
+function calculate(st,month,basis='payday',range=null){
+ const p=range?{month,basis:'calendar',start:range.start,end:range.end,auditCycle:null}:period(st,month,basis),classifyBank=bankClassifier(st);
  const rows=[],seenBank=new Set(),seenCash=new Set(),seenPurchase=new Set(),flags=[],bankExpenses=[];
  const subtotals={cashExpenses:0,purchaseEvents:0,directBank:0,ordinary:0,special:0,
    normalFixed:0,normalVariable:0,normalUndetermined:0,
@@ -204,7 +233,8 @@ function calculate(st,month,basis='payday'){
  };
  const addExpense=(source,kind,i,date,label,amount,payment)=>{
    const nature=classify(source,kind);
-   const special=String(source.spending_class||source.expense_scope||source.ordinary_or_special||'').toUpperCase()==='SPECIAL'||
+   const bonusPeriod=assignedBonus(source,date);
+   const special=!!bonusPeriod||String(source.spending_class||source.expense_scope||source.ordinary_or_special||'').toUpperCase()==='SPECIAL'||
       (!source.spending_class&&!source.expense_scope&&nature==='SPECIAL');
    // Spending purpose (NORMAL / SPECIAL) and cost behavior (FIXED /
    // VARIABLE / REVIEW) are independent. Preserve approved past totals:
@@ -214,7 +244,7 @@ function calculate(st,month,basis='payday'){
       nature==='VARIABLE'?'VARIABLE':'UNDETERMINED';
    const conflictingRule=!special&&nature==='SPECIAL';
    const row={kind,identity:kind+':'+i,date:date||'',label,amount,source:payment,
-      costNature:nature,costBucket,spendingClass:special?'SPECIAL':'NORMAL',
+      costNature:nature,costBucket,spendingClass:special?'SPECIAL':'NORMAL',bonusPeriod,
       needsReview:isReview(source,nature)||(conflictingRule&&!assignedPersonal(source)),status:'confirmed',
       provisional:!date||source.provisional_attribution===true||source.no_source_date===true};
    add(kind,row);
@@ -261,7 +291,7 @@ function calculate(st,month,basis='payday'){
        if(p.auditCycle&&date===p.end&&isSalary)continue;
        subtotals.income+=amount;
        if(incomeKind==='bonus')subtotals.bonusIncome+=amount;
-       add('income',{kind:'income',incomeKind,identity:'bank:'+i,date,label,amount,source:'銀行入金',status:'confirmed'});
+       add('income',{kind:'income',incomeKind,bonusPeriod:incomeKind==='bonus'?bonusKey(date):'',identity:'bank:'+i,date,label,amount,source:'銀行入金',status:'confirmed'});
      }
      continue;
    }
@@ -269,8 +299,9 @@ function calculate(st,month,basis='payday'){
    if(kind==='debt'){
      subtotals.debt+=-amount;
      const seasonal=classifyBank.seasonal(r);
+     const bonusPeriod=assignedBonus(r,date,!!seasonal||/賞与|ボーナス|BONUS/i.test(label));
      add('debt',{kind:'debt',identity:'bank:'+i,date,label:seasonal?String(seasonal.name)+'（銀行実績）':label,amount:-amount,source:'銀行・ローン',status:'confirmed',
-        spendingClass:seasonal||String(r.spending_class||r.expense_scope||r.ordinary_or_special||'').toUpperCase()==='SPECIAL'||/賞与|ボーナス|BONUS/i.test(label)?'SPECIAL':'NORMAL',seasonalMasterId:seasonal?.id||null});
+        spendingClass:seasonal||String(r.spending_class||r.expense_scope||r.ordinary_or_special||'').toUpperCase()==='SPECIAL'||/賞与|ボーナス|BONUS/i.test(label)?'SPECIAL':'NORMAL',seasonalMasterId:seasonal?.id||null,bonusPeriod});
      continue;
    }
    if(kind==='investment'){
@@ -339,5 +370,5 @@ function bankFlow(st,month,basis='payday'){
  const groups=Object.keys(labels).map(k=>buckets.get(k)).filter(Boolean);
  return {...p,buckets:groups,total:groups.reduce((a,x)=>a+x.amount,0)};
 }
-window.householdUsageLedgerV157={period,belongs,bankKind,bankKindWithHistory,calculate,bankFlow};
+window.householdUsageLedgerV157={period,belongs,bankKind,bankKindWithHistory,calculate,bankFlow,bonusRange,bonusKey,assignedBonus,bonusForRecord};
 })();

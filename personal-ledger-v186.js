@@ -137,7 +137,7 @@ function presentation(st,usage,cycle=usage.basis){
      !matched.has(x.identity)&&isSameRecordedExpense(x,r,st));
    if(raw){
      matched.add(raw.identity);
-     matchedScopes.set(r,raw.spendingClass);
+     matchedScopes.set(r,raw);
      matchedConsumption+=Number(raw.amount)||0;
      if(raw.spendingClass!=='SPECIAL')matchedOrdinary+=Number(raw.amount)||0;
    }
@@ -183,7 +183,8 @@ function presentation(st,usage,cycle=usage.basis){
    items.push({
      kind:'personal',identity:'personal:'+(r.id||i),date:r.date||'',
      amount:value(r),label:String(r.description||'個人費'),
-      spendingClass:matchedScopes.get(r)|| (String(r.spending_class||r.expense_scope||r.ordinary_or_special||'').toUpperCase()==='SPECIAL'?'SPECIAL':'NORMAL'),
+      bonusPeriod:matchedScopes.get(r)?.bonusPeriod||window.householdUsageLedgerV157?.assignedBonus?.(r,r.date||r.cycle_start)||'',
+      spendingClass:matchedScopes.get(r)?.spendingClass|| (String(r.spending_class||r.expense_scope||r.ordinary_or_special||'').toUpperCase()==='SPECIAL'?'SPECIAL':'NORMAL'),
      owner,source:owner==='wife'?'妻・消費済み':'本人・個人費',
      personalCategoryLabel:owner==='wife'?
        '妻（渡した分・消費済み）':

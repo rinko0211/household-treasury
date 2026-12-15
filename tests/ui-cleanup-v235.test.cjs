@@ -15,7 +15,7 @@ assert.ok(hub.indexOf('class="hub-overview"')<hub.indexOf('通常収入（賞与
 assert.match(hub,/reviewOpen\?reviewRowsHtml\(visibleFlags,st\):''/);
 assert.match(hub,/rows\.innerHTML=reviewRowsHtml\(reviewFlags,reviewState\|\|stateNow\(\)\)/);
 assert.match(hub,/bindDrilldown\(rows\)/);
-for(const asset of ['ui-modern-v169.css?v=235','expense-unified-v148.js?v=240']){
+for(const asset of ['ui-modern-v169.css?v=235','expense-unified-v148.js?v=241']){
  assert.ok(html.includes(asset)&&sw.includes(asset));
 }
 new vm.Script(hub);

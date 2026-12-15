@@ -190,6 +190,12 @@ function assignedBonus(r,date,automatic=false){
  // (or a debt explicitly labelled bonus) is automatically assigned.
  return automatic?bonusKey(date):'';
 }
+function bonusForRecord(st,r,date,kind){
+ if(kind!=='cash'||r.bonus_period_v241)return assignedBonus(r,date);
+ const classifier=bankClassifier(st);
+ return assignedBonus(r,date,classifier(r)==='debt'&&
+  (!!classifier.seasonal(r)||/賞与|ボーナス|BONUS/i.test(r.description_raw||r.description||'')));
+}
 function calculate(st,month,basis='payday',range=null){
  const p=range?{month,basis:'calendar',start:range.start,end:range.end,auditCycle:null}:period(st,month,basis),classifyBank=bankClassifier(st);
  const rows=[],seenBank=new Set(),seenCash=new Set(),seenPurchase=new Set(),flags=[],bankExpenses=[];
@@ -364,5 +370,5 @@ function bankFlow(st,month,basis='payday'){
  const groups=Object.keys(labels).map(k=>buckets.get(k)).filter(Boolean);
  return {...p,buckets:groups,total:groups.reduce((a,x)=>a+x.amount,0)};
 }
-window.householdUsageLedgerV157={period,belongs,bankKind,bankKindWithHistory,calculate,bankFlow,bonusRange,bonusKey,assignedBonus};
+window.householdUsageLedgerV157={period,belongs,bankKind,bankKindWithHistory,calculate,bankFlow,bonusRange,bonusKey,assignedBonus,bonusForRecord};
 })();

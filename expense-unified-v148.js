@@ -387,7 +387,7 @@ function reviewRowsHtml(flags,st){
          '<div class="hub-detailrow"><div class="hub-merchant">'+
          '<b>'+esc(r.label)+'</b>'+
          '<div class="hub-muted">'+esc(r.date||'日付未確定')+' ・ '+esc(r.source||'')+
-         ' ・ '+esc(r.spendingClass==='SPECIAL'?'特別費':'通常費')+'</div>'+
+         ' ・ '+esc(r.bonusPeriod?'ボーナス':r.spendingClass==='SPECIAL'?'特別費':'通常費')+'</div>'+
          '<div class="hub-review-reason">'+reasons.map(reason=>'<span>'+esc(reason)+'</span>').join('')+'</div>'+
          (detail.editKind&&detail.editId?
            '<button type="button" class="hub-edit" data-hub-edit="'+esc(detail.editKind)+
@@ -416,7 +416,7 @@ function render(){
  const personal=economic?window.householdPersonalLedgerV186?.presentation?.(st,usage):null;
  const complete=economic?usageBuckets(usage,st,true,personal):bank.buckets;
  const all=economic?bonusBuckets(complete,bonusRange?.key):complete;
- if(specialView){const loans=all.find(g=>g.id==='fixed');if(loans)loans.label='ボーナス払い・ローン';}
+ if(specialView){const loans=all.find(g=>g.id==='fixed'),purchases=all.find(g=>g.id==='special');if(loans)loans.label='ボーナス払い・ローン';if(purchases)purchases.label='ボーナス支出';}
  // Existing matched canonical purchases already contributed to funds.
  // An owner-only personal expense adds only its unmatched portion.
  const consumption=economic?all.flatMap(g=>g.items).filter(x=>!['debt','ideco','investment'].includes(x.kind)).reduce((v,x)=>v+n(x.amount),0):0;

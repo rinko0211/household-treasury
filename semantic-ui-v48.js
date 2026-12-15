@@ -385,6 +385,7 @@
   }
   function openTransactionEditor(kind,id,options=null){
     const st=stateNow(),o=findRecord(st,kind,id);if(!o)return;ensureTransactionEditor();const econ=String(o.economic_type||'UNKNOWN'),sp=String(o.spending_class||'NORMAL'),cat=o.category||'',sub=o.subcategory||'OTHER';
+    const currentBonus=window.householdUsageLedgerV157?.bonusForRecord?.(st,o,recordDate(kind,o),kind)||'';
     const m=$('transactionEditorV108'),inlineHost=options?.inlineHost;
     if(inlineHost?.isConnected){
       inlineHost.appendChild(m);
@@ -405,7 +406,7 @@
     const topup=$('transactionEditorTopupFieldV165');
     if(topup)topup.style.display=o.potential_prepaid_topup===true?'':'none';
     if($('transactionEditorTopupV165'))$('transactionEditorTopupV165').value='PENDING';
-    $('transactionEditorEconV108').value=ECON.includes(econ)?econ:'EXPENSE';$('transactionEditorSpendV108').value=/^\d{4}-(WINTER|SPRING)$/.test(String(o.bonus_period_v241||''))?'BONUS_'+o.bonus_period_v241.split('-')[1]:sp==='SPECIAL'?'SPECIAL':'NORMAL';$('transactionEditorNatureV159').value=['FIXED','VARIABLE','PERSONAL','REVIEW'].includes(String(o.expense_bucket_v193||'').toUpperCase())?String(o.expense_bucket_v193).toUpperCase():['FIXED','VARIABLE','REVIEW'].includes(String(o.cost_nature||o.cost_behavior||o.fixed_variable_class||'').toUpperCase())?String(o.cost_nature||o.cost_behavior||o.fixed_variable_class).toUpperCase():String(o.category||'').toUpperCase()==='PERSONAL'?'PERSONAL':'AUTO';$('transactionEditorPersonalOwnerV193').value=['wife','self'].includes(String(o.personal_owner_v193||''))?String(o.personal_owner_v193):'';$('transactionEditorCatV108').innerHTML=catOptions(cat);$('transactionEditorCatV108').value=cat;$('transactionEditorSubV108').innerHTML=subOptions(cat,sub);syncTransactionEditor();m.style.display='block';if(kind==='cash_expense')refreshCashCardHint()
+    $('transactionEditorEconV108').value=ECON.includes(econ)?econ:'EXPENSE';$('transactionEditorSpendV108').value=currentBonus?'BONUS_'+currentBonus.split('-')[1]:sp==='SPECIAL'?'SPECIAL':'NORMAL';$('transactionEditorNatureV159').value=['FIXED','VARIABLE','PERSONAL','REVIEW'].includes(String(o.expense_bucket_v193||'').toUpperCase())?String(o.expense_bucket_v193).toUpperCase():['FIXED','VARIABLE','REVIEW'].includes(String(o.cost_nature||o.cost_behavior||o.fixed_variable_class||'').toUpperCase())?String(o.cost_nature||o.cost_behavior||o.fixed_variable_class).toUpperCase():String(o.category||'').toUpperCase()==='PERSONAL'?'PERSONAL':'AUTO';$('transactionEditorPersonalOwnerV193').value=['wife','self'].includes(String(o.personal_owner_v193||''))?String(o.personal_owner_v193):'';$('transactionEditorCatV108').innerHTML=catOptions(cat);$('transactionEditorCatV108').value=cat;$('transactionEditorSubV108').innerHTML=subOptions(cat,sub);syncTransactionEditor();m.style.display='block';if(kind==='cash_expense')refreshCashCardHint()
   }
   function closeTransactionEditor(){
     const m=$('transactionEditorV108');if(!m)return;

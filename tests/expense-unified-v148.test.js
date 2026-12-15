@@ -760,6 +760,7 @@ console.log('PASS '+asserts+' expense unified v148 assertions');
  const scope=k=>{const u=ul.calculate(b,'2026-12','calendar',ul.bonusRange(k));return {total:sum(app.bonusBuckets(app.usageBuckets(u,b,true),k)),income:u.byKind.income.filter(x=>x.bonusPeriod===k).reduce((v,x)=>v+x.amount,0)}};
  eq(scope('2026-WINTER').total,96000,'Winter includes only winter purchases and seasonal debt');
  eq(scope('2026-WINTER').income,700000,'Winter income once');
+ eq(ul.bonusForRecord(b,b.cashTransactions[2],'2026-12-11','cash'),'2026-WINTER','Auto-classified loan editor retains period');
  eq(scope('2026-SPRING').total,3000,'Overlap spring never double counts winter');
  eq(scope('2026-SPRING').income,600000,'Spring excludes winter income');
  const u=ul.calculate(b,'2026-12','calendar');

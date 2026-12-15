@@ -151,7 +151,7 @@ function usageBuckets(usage,st,includePersonal=false,precomputedPersonal){
       yen((pBudget.selfBudget||20000)-(pBudget.selfSpent||0))+'）':'本人・妻の指定待ち';
  for(const item of allocated)item.personalCategoryLabel=personalTitle(item.personalOwner);
  const groups=[
-   {id:'fixed',label:'固定費・ローン',color:'#42c5d0',items:[...normal.filter(x=>x.costBucket==='FIXED'),...usage.byKind.debt]},
+   {id:'fixed',label:'固定費・ローン',color:'#42c5d0',items:[...normal.filter(x=>x.costBucket==='FIXED'),...usage.byKind.debt.map(row=>rowDetails(row,st))]},
    {id:'variable',label:'変動費',color:'#13c7b5',items:normal.filter(x=>x.costBucket==='VARIABLE')},
    {id:'undetermined',label:'通常費（固定・変動未確定）',color:'#a2acb9',
      items:normal.filter(x=>x.costBucket!=='FIXED'&&x.costBucket!=='VARIABLE')},
@@ -349,7 +349,7 @@ function detailPanel(bucket,st){
    }
    markup+='</div>';
  }
- if(bucket.id==='fixed'&&lens==='economic'){
+ if(bucket.id==='fixed'&&lens==='economic'&&scope==='ordinary'){
    const reference=fixedReference(st,month),loans=loanReference(st,month),seasonal=seasonalReference(st,month);
    markup+='<details class="hub-fixed-ref">'+
      '<summary>固定支払マスターの月額内訳（ローン含む・参考） '+yen(reference.total+loans.total)+'</summary>'+
@@ -406,6 +406,7 @@ function render(){
  const complete=economic?usageBuckets(usage,st,true,personal):bank.buckets;
  const specialView=economic&&scope==='special';
  const all=economic?scopedBuckets(complete,specialView):complete;
+ if(specialView){const loans=all.find(g=>g.id==='fixed');if(loans)loans.label='賞与払い・特別ローン';}
  // Existing matched canonical purchases already contributed to funds.
  // An owner-only personal expense adds only its unmatched portion.
  const consumption=economic?all.flatMap(g=>g.items).filter(x=>!['debt','ideco','investment'].includes(x.kind)).reduce((v,x)=>v+n(x.amount),0):0;
@@ -498,6 +499,8 @@ function render(){
      '<p class="hub-muted">これらは支出に計上済みであり、別途加算しません。理由を確認し、下の「この明細を確認・編集」から確定してください。保存後も残る場合は固定・変動の個別指定やチャージ判定をご確認ください。</p>'+
      '<div id="hubReviewRowsV235">'+(reviewOpen?reviewRowsHtml(visibleFlags,st):'')+'</div></details>';
  }
+ // Recovery tools are shared with the ordinary view; do not scan the entire history twice on the special view.
+ if(!specialView){
  const previousPdf=window.householdManualExpenseDeleteV192?.legacyExcludedPdf?.(st)||[];
  if(previousPdf.length)html+='<details class="hub-card" id="hubLegacyPdfRecoveryV192">'+
    '<summary style="cursor:pointer;font-weight:700">旧版で非計上にした公式PDFを復旧（'+previousPdf.length+'件）</summary>'+
@@ -535,7 +538,6 @@ function render(){
      '</div><button type="button" class="hub-edit" data-hub-restore="'+esc(x.identity)+'">この手動明細を復元</button></div>'+
      '<b>'+yen(x.amount)+'</b></div>').join(''):
      '<div class="hub-muted">削除した手動明細はありません。</div>')+'</details>';
- if(!specialView){
  const budget=budgetReference(st,month);
  html+='<details class="hub-card" id="hubBudgetV151"><summary style="cursor:pointer;font-size:16px;font-weight:750">'+
    '毎月の基本予算（参考）'+yen(budget.total)+'</summary>'+

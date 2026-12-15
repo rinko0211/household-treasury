@@ -257,3 +257,22 @@ eq(api.calculate(edited,'2026-09','payday').consumption,460404,
  eq(JSON.stringify(local),before,'Source data unchanged');
 }
 console.log('PASS '+tests+' purchase-usage v157 assertions');
+
+{
+ // Use the production master classifier for this fixture, not the generic mock.
+ delete win.householdExpenseNatureV152;
+ vm.runInContext(fs.readFileSync('expense-nature-rules-v152.js','utf8'),ctx);
+ // Synthetic transfers with different actual and planned seasonal amounts.
+ const rec='テスト信用金庫 支店 普通預金 TEST';
+ const loan=(date,amount,known=false)=>({date,amount,account:'main',source:'test',description_raw:rec,cashflow_type:known?'DEBT_PRINCIPAL':'UNKNOWN',economic_type:known?'DEBT_PRINCIPAL':'EXPENSE'});
+ const st={settings:{salaryDay:18},masters:{fixedExpenses:[
+ {id:'monthly',name:'ラパンローン',amount:10000,cadence:'MONTHLY',economic_type:'DEBT_PRINCIPAL'},
+ {id:'seasonal',name:'ラパンローン冬ボーナス',amount:18000,cadence:'SEMI_FIXED',activeMonths:[12],dueDay:13,economic_type:'DEBT_PRINCIPAL'}
+ ]},cashTransactions:[loan('2026-10-18',-10000,true),loan('2026-11-18',-10000),loan('2026-12-11',-15000),loan('2026-12-22',-15000)],cashExpenses:[],purchaseEvents:[]};
+ const before=JSON.stringify(st),u=api.calculate(st,'2026-11','payday');
+ eq(u.byKind.debt.length,2,'Monthly and seasonal loan recognized');
+ eq(u.byKind.debt.filter(r=>r.spendingClass==='SPECIAL').reduce((a,r)=>a+r.amount,0),15000,'Actual seasonal amount, not master plan');
+ eq(u.byKind.debt.find(r=>r.spendingClass==='SPECIAL').seasonalMasterId,'seasonal','Exact seasonal master identified');
+ eq(api.calculate(st,'2026-12','calendar').byKind.bank.length,1,'Outside schedule remains ordinary, not guessed');
+ eq(JSON.stringify(st),before,'Bank source intact');
+}

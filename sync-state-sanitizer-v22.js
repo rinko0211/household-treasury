@@ -114,7 +114,7 @@
   injectClassic('./card-import-corrections-v73.js?v=114', 'data-household-card-import-corrections-v73');
   injectClassic('./rakuten-enavi-v74.js?v=74', 'data-household-rakuten-enavi-v74');
   injectClassic('./integrity-hotfix-v57.js?v=57', 'data-household-integrity-hotfix-v57');
-  injectClassic('./bonus-allocation-v58.js?v=126', 'data-household-bonus-allocation-v58');
+  injectClassic('./bonus-allocation-v58.js?v=240', 'data-household-bonus-allocation-v58');
   injectClassic('./bonus-allocation-target-fix-v58.js?v=58', 'data-household-bonus-allocation-target-fix-v58');
   injectClassic('./mobile-cashflow-v59.js?v=116', 'data-household-mobile-cashflow-v59');
   // v60 row renderer retired in v70 phase 1. It competed for the mobile rows host.
@@ -132,7 +132,7 @@
   // v161: old v130 expense renderer retired; v148 unified hub is the sole expense screen.
   // v79/v80 provide card baseline and component models; v94 is the final baseline-floor authority.
   injectClassic('./planning-model-v79.js?v=225', 'data-household-planning-model-v79');
-  injectClassic('./planning-ui-v79.js?v=239', 'data-household-planning-ui-v79');
+  injectClassic('./planning-ui-v79.js?v=240', 'data-household-planning-ui-v79');
   injectClassic('./planning-model-v80.js?v=225', 'data-household-planning-model-v80');
   injectClassic('./planning-ui-v80.js?v=239', 'data-household-planning-ui-v80');
   // v81 is the card-cycle authority and restores bank balances to the planning dashboard.

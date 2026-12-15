@@ -48,11 +48,12 @@
     return /BONUS|ボーナス|賞与|期末勤勉|勤勉手当/.test(s);
   }
   function bonusEvents(st){return (st.events||[]).filter(isBonusEvent)}
-  function bankBonusExplicit(t){
+  function bankBonusExplicit(t,st){
     if(Number(t?.amount)<=0)return false;
     const k=String(t?.cashflow_type||t?.category||'').toUpperCase();
     const n=norm(t?.description_raw||t?.description||'');
     if(k==='INCOME_BONUS')return true;
+    if(window.treasuryLedgerV145?.incomeKind?.(t,st||stateNow())==='bonus')return true;
     // Bank campaigns such as "給与・賞与受取ボーナス金利" are interest,
     // not a bonus payment. Never infer a bonus from those descriptions.
     if(/INTEREST|利息|金利/.test(k)||/INTEREST|利息|金利/.test(n))return false;
@@ -80,7 +81,7 @@
       if(!(p?.autoCreated&&p?.actualOnly))return true;
       const id=String(p.actual_transaction_id||'');
       const hit=byId.get(id);
-      return !!(hit&&bankBonusExplicit(hit.t));
+      return !!(hit&&bankBonusExplicit(hit.t,st));
     });
     if(st.bonusPlans.length!==beforePlans)changed=true;
 
@@ -91,7 +92,7 @@
       const pm=String(p.date||'').slice(0,7);
       if(!pm||String(x.t.date||'').slice(0,7)!==pm)return false;
       const dist=dateDistance(p.date,x.t.date);
-      return bankBonusExplicit(x.t)||(salaryLikeDeposit(x.t)&&dist<=10);
+      return bankBonusExplicit(x.t,st)||(salaryLikeDeposit(x.t)&&dist<=10);
     };
     const apply=(p,hit)=>{
       const patch={
@@ -122,7 +123,7 @@
         .map(x=>({...x,dist:dateDistance(p.date,x.t.date)}))
         .filter(x=>!used.has(x.id)&&eligible(p,x))
         .sort((a,b)=>
-          (bankBonusExplicit(b.t)?1:0)-(bankBonusExplicit(a.t)?1:0)||
+          (bankBonusExplicit(b.t,st)?1:0)-(bankBonusExplicit(a.t,st)?1:0)||
           a.dist-b.dist||
           Math.abs(Number(a.t.amount)-Number(p.expected_amount||0))-Math.abs(Number(b.t.amount)-Number(p.expected_amount||0))
         );
@@ -131,7 +132,7 @@
     }
 
     for(const {t,i,id} of rows){
-      if(!bankBonusExplicit(t))continue;
+      if(!bankBonusExplicit(t,st))continue;
       if(used.has(id)||plans.some(p=>String(p.actual_transaction_id||'')===id))continue;
       plans.push({
         id:`bonus-bank:${id}`,
@@ -177,7 +178,7 @@
       by.set(ym,(by.get(ym)||0)+Math.max(0,Number(p.actual_amount)||0));
       if(p.actual_transaction_id)used.add(String(p.actual_transaction_id));
     }
-    (st.cashTransactions||[]).forEach((t,i)=>{const id=String(t.id||`cash:${i}`);if(used.has(id)||!bankBonusExplicit(t))return;const ym=String(t.date||'').slice(0,7);if(/^\d{4}-\d{2}$/.test(ym))by.set(ym,(by.get(ym)||0)+Math.max(0,Number(t.amount)||0))});
+    (st.cashTransactions||[]).forEach((t,i)=>{const id=String(t.id||`cash:${i}`);if(used.has(id)||!bankBonusExplicit(t,st))return;const ym=String(t.date||'').slice(0,7);if(/^\d{4}-\d{2}$/.test(ym))by.set(ym,(by.get(ym)||0)+Math.max(0,Number(t.amount)||0))});
     return by;
   }
   function annualBonusReality(st,item,cycleStartYm,targetYm){
@@ -241,7 +242,7 @@
   function ensureDashUi(){if($(DASH_ID))return true;const phase=$('dashboardPhase8V39');if(!phase)return false;const inner=phase.querySelector('.grid');if(!inner)return false;const c=document.createElement('div');c.id=DASH_ID;c.className='card half';c.innerHTML='<div class="title">ボーナス使途</div><div id="b58DashRows"></div>';inner.appendChild(c);c.addEventListener('click',e=>{if(e.target.closest('[data-b58-go]'))document.querySelector('[data-page="cashflow"]')?.click()});return true}
   function renderDash(){if(!ensureDashUi())return;const st=stateNow(),plans=upcomingPlans(st).slice(0,2),host=$('b58DashRows');if(!host)return;host.innerHTML=plans.length?plans.map(p=>{const m=planMetrics(st,p),klass=m.free<0?'bad':m.free===0?'warn':'good';return `<div class="row"><div><b>${esc(p.name||'ボーナス')}</b><div class="tiny">${esc(p.actual_date||p.date||'')} · ${m.actualKnown?'実入金':'予定'} · 予約 ${yen(m.reserved)}</div></div><div style="text-align:right"><b>${yen(m.expected)}</b><div class="tiny ${klass}">自由 ${yen(m.free)}</div></div></div>`}).join('')+'<div class="controls" style="margin-top:8px"><button class="btn secondary" data-b58-go>使途を管理</button></div>':'<div class="muted">今後のボーナス計画はありません。</div>'}
 
-  function renderAll(){renderCash();renderDash()}
+  function renderAll(){if($('cashflow')?.classList.contains('active'))renderCash();if($('dashboard')?.classList.contains('active'))renderDash()}
   function syncAndRender(){const st=stateNow();ensureShape(st);const planned=syncAutoPlans(st),actual=syncActualBonusPlans(st);if(planned||actual){persist(st,actual?'ボーナス実入金反映':'ボーナス予定連動更新');return}renderAll()}
   function queue(){clearTimeout(timer);timer=setTimeout(syncAndRender,100)}
   function boot(){const st=stateNow();ensureShape(st);if(st.bonusPlans.length)writeGuard(st,'v58-boot');ensurePlanModal();ensureAllocModal();syncAndRender();const body=$('eventsBody');if(body){new MutationObserver(queue).observe(body,{childList:true,subtree:true})}document.addEventListener('click',e=>{if(e.target.closest?.('[data-page="cashflow"],[data-page="dashboard"]'))setTimeout(syncAndRender,0)});window.addEventListener('focus',queue);window.renderBonusAllocationV58=renderAll}

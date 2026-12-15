@@ -24,11 +24,7 @@ jobs:
           set -euo pipefail
           node --check planning-model-v80.js
           node --check planning-ui-v80.js
-          grep -Fq "planning-model-v80.js?v=91" sync-state-sanitizer-v22.js
-          grep -Fq "planning-ui-v80.js?v=80" sync-state-sanitizer-v22.js
-          grep -Fq "planning-model-v80.js?v=91" sw.js
-          grep -Fq "planning-ui-v80.js?v=80" sw.js
-          grep -Fq "household-treasury-v80-annual-baseline" sw.js
+          node tests/ci-current-assets-v180.cjs planning-model-v80.js planning-ui-v80.js
       - name: Check annual special separation
         shell: bash
         run: |

@@ -260,6 +260,7 @@ console.log('PASS '+tests+' purchase-usage v157 assertions');
 
 {
  // Use the production master classifier for this fixture, not the generic mock.
+ delete win.householdExpenseNatureV152;
  vm.runInContext(fs.readFileSync('expense-nature-rules-v152.js','utf8'),ctx);
  // Synthetic transfers with different actual and planned seasonal amounts.
  const rec='テスト信用金庫 支店 普通預金 TEST';

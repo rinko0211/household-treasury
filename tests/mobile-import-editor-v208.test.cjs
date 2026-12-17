@@ -32,7 +32,10 @@ test('long encoded Japanese names display readably while imports are batched and
  const start=app.indexOf('// Display-only decoding:');
  const end=app.indexOf('function importRuleSpec(',start);
  assert.ok(start>0&&end>start);
- const source=app.slice(start,end);
+ const routerStart=app.indexOf('async function importCommonFileV244(');
+ const routerEnd=app.indexOf('// PLANNING_PATCH_V242_END',routerStart);
+ assert.ok(routerStart>0&&routerEnd>routerStart);
+ const source=app.slice(start,end)+'\n'+app.slice(routerStart,routerEnd);
  const panels=[],collection={prepend:x=>panels.unshift(x)},renders=[];
  const context={
   document:{createElement:()=>({style:{},innerHTML:'',className:''})},

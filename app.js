@@ -277,9 +277,14 @@ async function readCsv(files){
   try{
    const r=await importCommonFileV244(file);
    div.innerHTML='<div class="title">'+title+' <span class="tag">'+esc(r.source)+'</span></div>'+
+    (r.read!==undefined?'<div class="row"><span>読み込んだ件数</span><b>'+(r.read||0)+'件</b></div>':'')+
     '<div class="row"><span>追加</span><b>'+(r.added||0)+'件</b></div>'+
     '<div class="row"><span>重複除外</span><b>'+(r.duplicates||0)+'件</b></div>'+
     '<div class="row"><span>要確認</span><b>'+(r.review||0)+'件</b></div>'+
+    (r.autoClassified!==undefined?'<div class="row"><span>自動分類</span><b>'+(r.autoClassified||0)+'件</b></div>':'')+
+    (r.newFixedCandidates!==undefined?'<div class="row"><span>新しい固定費候補</span><b>'+(r.newFixedCandidates||0)+'件</b></div>':'')+
+    (r.linkedCount!==undefined?'<div class="row"><span>自動リンク</span><b>'+(r.linkedCount||0)+'件</b></div>':'')+
+    (r.detectedType||r.encoding?'<div class="tiny">判定 '+esc(r.detectedType||'')+' · '+esc(r.encoding||'')+'</div>':'')+
     (r.balance!==undefined?'<div class="row"><span>最新残高</span><b>'+yen(r.balance)+'</b></div>':'')+
     (r.message?'<div class="note" style="white-space:pre-wrap">'+esc(r.message)+'</div>':'');
    if(!r.skipped)changed=true;

@@ -233,26 +233,5 @@
     };
   }
 
-  if(typeof readCsv === 'function'){
-    readCsv=async function readCsvV28(files){
-      for(const file of [...files]){
-        const div=document.createElement('div');div.className='card';div.style.marginTop='10px';div.innerHTML=`<div class="title">${esc(file.name)}</div><div class="muted">解析中...</div>`;$('importResults').prepend(div);
-        try{
-          const r=await importOne(file);
-          div.innerHTML=`<div class="title">${esc(file.name)} <span class="tag">${esc(r.source||r.detectedType||'')}</span></div>
-            <div class="row"><span>読み込んだ件数</span><b>${r.read||0}件</b></div>
-            <div class="row"><span>新規件数</span><b>${r.added||0}件</b></div>
-            <div class="row"><span>重複除外</span><b>${r.duplicates||0}件</b></div>
-            <div class="row"><span>自動分類</span><b>${r.autoClassified||0}件</b></div>
-            <div class="row"><span>要確認</span><b>${r.review||0}件</b></div>
-            <div class="row"><span>新しい固定費候補</span><b>${r.newFixedCandidates||0}件</b></div>
-            <div class="row"><span>自動リンク</span><b>${r.linkedCount||0}件</b></div>
-            <div class="tiny" style="margin-top:8px">判定 ${esc(r.detectedType||'')} · ${esc(r.encoding||'')}</div>
-            ${r.balance!==undefined?`<div class="row"><span>最新残高</span><b>${yen(r.balance)}</b></div>`:''}`;
-          render();
-        }catch(e){div.innerHTML=`<div class="title bad">${esc(file.name)} · 取込停止</div><div class="note">${esc(e.message)}</div>`}
-      }
-    };
-  }
-
+  // File selection, result cards and batched refresh are owned by app.js.
 })();

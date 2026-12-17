@@ -163,3 +163,30 @@ test('two separately reported manual entries are warning candidates, not auto-ex
 });
 
 test('duplicate UI is import-triggered, not mounted on startup or page change',()=>{assert.doesNotMatch(source,/DOMContentLoaded|pageshow|householdShareCloudSyncedV160/);assert.match(source,/function notifyAfterImport/);assert.match(source,/if\(!results.candidates.length&&!results.oversized&&!warning\)/);assert.match(source,/aria-modal/);assert.equal(typeof make().audit.openRecovery,'function')});
+
+test('import completion opens one popup only for relevant candidates, and close removes it',()=>{
+ const nodes=new Map(),tasks=[],state={purchaseEvents:[entry('old','old.csv')],cashExpenses:[]};
+ let writes=0;
+ function el(id=''){return {id,style:{},innerHTML:'',textContent:'',setAttribute(){},addEventListener(){},focus(){},querySelectorAll(){return[]},remove(){nodes.clear()}}}
+ const doc={activeElement:null,getElementById:id=>nodes.get(id)||null,createElement:()=>el(),body:{appendChild(node){
+  nodes.set(node.id,node);
+  for(const match of node.innerHTML.matchAll(/id="([^"]+)"/g))nodes.set(match[1],el(match[1]));
+ }}};
+ const win={getTreasuryStateRaw:()=>state,replaceTreasuryState:()=>{writes++;return true}};
+ vm.runInNewContext(source,{window:win,document:doc,Intl,Number,String,Object,Date,Array,Map,Set,Math,JSON,RegExp,Error,structuredClone,setTimeout:fn=>{tasks.push(fn);return tasks.length},clearTimeout:()=>{}});
+ const audit=win.householdCrossSourceAuditV201;
+ assert.equal(nodes.size,0,'no audit on startup');
+ audit.notifyAfterImport([{kind:'purchase',id:'old'}]);tasks.shift()();
+ assert.equal(nodes.size,0,'no warning for clean import');
+ state.purchaseEvents.push(entry('new','new.csv'));
+ audit.notifyAfterImport([{kind:'purchase',id:'new'}]);tasks.shift()();
+ assert.ok(nodes.has('crossSourceAuditV201'));
+ assert.match(nodes.get('crossSourcePairsV201').innerHTML,/KABU/);
+ assert.equal(writes,0);
+ nodes.get('crossSourceCloseV245').onclick();
+ assert.equal(nodes.size,0,'popup removed when dismissed');
+ assert.equal(state.purchaseEvents.length,2);
+ state.purchaseEvents.push(entry('other','other.csv',{original_amount:900}));
+ audit.notifyAfterImport([{kind:'purchase',id:'other'}]);tasks.shift()();
+ assert.equal(nodes.size,0,'unrelated historic warning not repeated');
+});

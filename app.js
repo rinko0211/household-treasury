@@ -380,6 +380,70 @@ function prepareImportedBackup(obj){
   return out;
 }
 window.householdTreasuryEvidenceMergeV104={mergeEvidenceArray,evidenceKey,hasCanonicalLocalEvidence};
+// PLANNING_PATCH_V242_BEGIN
+// Import only user-selected planning fields; never replace the live ledger.
+function preparePlanningPatchV242(current,patch){
+ const next=structuredClone(current),changed=[],skipped=[];
+ const money=v=>Number.isSafeInteger(v)&&Math.abs(v)<=100000000;
+ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ if(patch?.format!=='treasury-planning-patch-v1')throw Error('更新ファイル形式が不正です');
+ const apply=(label,obj,key,before,after)=>{
+   if(eq(obj[key],after)){skipped.push(label+'：反映済み');return}
+   if(!eq(obj[key],before)){skipped.push(label+'：端末で変更済みのため維持');return}
+   obj[key]=after;changed.push(label+'：'+String(before)+' → '+String(after));
+ };
+ if(patch.salary){
+   const {before,after}=patch.salary;
+   if(!money(before)||!money(after)||after<=0||!next.settings)throw Error('給与の更新値が不正です');
+   const old=next.settings.salary;
+   apply('月給手取り',next.settings,'salary',before,after);
+   if(old===before&&next.settings.salary===after){
+     for(const rule of next.rules||[])if(rule.id==='salary'&&Number(rule.amount)===before)rule.amount=after;
+   }
+ }
+ for(const x of patch.masters||[]){
+   if(typeof x.id!=='string'||!money(x.before)||!money(x.after)||x.after<0)throw Error('マスター金額が不正です');
+   const m=(next.masters?.fixedExpenses||[]).find(y=>y.id===x.id);
+   if(!m||m.active===false||m.name!==x.name){skipped.push(x.name+'：対象なし・変更済み');continue}
+   const old=m.amount;
+   apply(m.name,m,'amount',x.before,x.after);
+   if(old===x.before&&m.amount===x.after){
+     if(Array.isArray(m.bonusAllocations)&&m.bonusAllocations.length===1&&Number(m.bonusAllocations[0].amount)===old)m.bonusAllocations[0].amount=x.after;
+     m.planningNoteV242=String(x.note||'').slice(0,300);
+   }
+ }
+ next.events=next.events||[];
+ for(const e of patch.events||[]){
+   if(!/^patch:[a-z0-9:-]{1,100}$/.test(e.id)||!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!money(e.amount)||!e.amount||!['INCOME_OTHER','OTHER_SPECIAL'].includes(e.type)||typeof e.name!=='string'||!e.name.trim())throw Error('予定の更新値が不正です');
+   const existing=next.events.find(x=>x.id===e.id||(x.date===e.date&&Number(x.amount)===e.amount&&x.name===e.name));
+   if(existing){skipped.push(e.name+'：既存予定を維持');continue}
+   if((next.eventArchiveV104||[]).some(x=>x.id===e.id||x.source_event_id===e.id)){skipped.push(e.name+'：処理済み');continue}
+   // Only suppress the expected inflow on a matching confirmed amount/date;
+   // do not guess whether a spouse transfer was actually completed.
+   if(e.amount>0&&(next.cashTransactions||[]).some(x=>x.date===e.date&&Number(x.amount)===e.amount)){skipped.push(e.name+'：銀行実績あり');continue}
+   const income=e.amount>0;
+   if((income&&e.type!=='INCOME_OTHER')||(!income&&e.type!=='OTHER_SPECIAL'))throw Error('予定区分と金額の符号が不一致');
+   next.events.push({id:e.id,date:e.date,name:e.name.slice(0,100),amount:e.amount,type:e.type,ordinary_or_special:income?'INCOME':'SPECIAL',expense_scope:income?'INCOME':'SPECIAL',economic_type:income?'INCOME':'EXPENSE',spending_class:income?null:'SPECIAL',future_kind:income?'INCOME':'EXPENSE',certainty:e.confirmed?'CONFIRMED':'ESTIMATED',estimated:!e.confirmed,recurring:'NONE',record_kind:'SCHEDULE',note:String(e.note||'').slice(0,300)});
+   changed.push(e.name+'：'+e.date+' / '+e.amount+'円（予定）');
+ }
+ if(changed.length&&next.masters)next.masters.updatedAt=new Date().toISOString();
+ return {next,changed,skipped};
+}
+function importPlanningPatchV242(obj){
+ if(obj?.format!=='treasury-planning-patch-v1')return false;
+ const p=preparePlanningPatchV242(state,obj);
+ const message=['家計の部分更新（既存明細・残高は保持）',...p.changed,...p.skipped].join('\n');
+ if(!p.changed.length){alert(message);return true}
+ if(!confirm(message+'\n\nこの内容を保存しますか？'))return true;
+ window.treasuryRecoverySnapshot?.('家計部分更新直前');
+ if(window.replaceTreasuryState(p.next)!==false){
+   window.setTreasurySaveStatus?.('家計部分更新済み');
+   window.cloudSyncOnLocalSave?.();
+ }
+ return true;
+}
+// PLANNING_PATCH_V242_END
+
 function importBackupState(obj){
   const prepared=prepareImportedBackup(obj);
   window.__treasuryLoadedStateNeedsRebuild=true;
@@ -391,7 +455,7 @@ function importBackupState(obj){
   try{window.repairTreasuryBankBalances?.()}catch{}
 }
 $('importJson').onclick=()=>$('jsonInput').click();
-$('jsonInput').onchange=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const obj=JSON.parse(r.result);if(!importRuleSpec(obj))importBackupState(obj)}catch{alert('JSONを読み込めませんでした')}finally{input.value=''}};r.readAsText(f)};
+$('jsonInput').onchange=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const obj=JSON.parse(r.result);if(!importPlanningPatchV242(obj)&&!importRuleSpec(obj))importBackupState(obj)}catch{alert('JSONを読み込めませんでした')}finally{input.value=''}};r.readAsText(f)};
 
 function ensureHeaderImportShortcut(){
   // Use one header shortcut without changing the sticky Import tab or its router.

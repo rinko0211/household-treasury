@@ -16,3 +16,5 @@ For financial answers: distinguish verified past log decisions, current user app
 ## UI and import consolidation
 - Use the existing common Import entry point for routine CSV/PDF/JSON workflows. Do not introduce one-off repair forms or parallel import screens for individual updates. Full backup restore remains separate from ordinary import.
 - Keep maintenance and recovery functions available on demand, but do not run their whole-history scans on routine screen rendering. Preserve actual records and already-applied user changes.
+
+- Import review is a transient work queue: saved items disappear immediately. Duplicate checks run at import completion and surface only actionable candidates or PDF warnings in a dismissible popup; no persistent audit cards or automatic exclusion. Keep restoration available in the existing maintenance disclosure.

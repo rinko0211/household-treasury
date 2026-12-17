@@ -18,9 +18,9 @@ assert.match(editor,/source:'imports'/);
 assert.match(editor,/nextAfterSave\(editContext,nextRecord\)/);
 assert.match(editor,/importEditSaved\(editContext,kind,id\)/);
 assert.match(simple,/records:fresh\.out\.map\(/,'Direct CSV picker emits exact source identifiers');
-assert.match(loader,/import-postedit-v229\.js\?v=229/);
-assert.match(sw,/\.\/import-postedit-v229\.js\?v=229/);
-assert.match(html,/sync-state-sanitizer-v22\.js\?v=244/);
+assert.match(loader,/import-postedit-v229\.js\?v=245/);
+assert.match(sw,/\.\/import-postedit-v229\.js\?v=245/);
+assert.match(html,/sync-state-sanitizer-v22\.js\?v=245/);
 const calls=[],events={},disk=new Map(),elements={};
 const grid={firstChild:null,insertBefore(el){el.isConnected=true;elements[el.id]=el}};
 const node=id=>elements[id]||(elements[id]={id,style:{},dataset:{},isConnected:true,
@@ -79,7 +79,8 @@ async function main(){
  assert.equal(calls.length,earlier);
  // The same canonical editor notifies saved state.
  events['treasury:import-review-saved']({detail:{kind:'purchase',id:'credit-1'}});
- assert.match(elements.postImportReviewStatusV229.textContent,/編集済み 1件/);
+ assert.match(elements.postImportReviewStatusV229.textContent,/未確認 2件/);
+ assert.doesNotMatch(elements.postImportReviewListV229.innerHTML,/credit-1/);
  assert.equal(api.nextFor('purchase','credit-1').kind,'cash_expense');
  assert.ok(disk.has('householdPostImportReviewV229'),'review session survives reload');
  // A direct uploader sends one ref even without going through importOne.
@@ -87,6 +88,11 @@ async function main(){
  events['treasury:expenses-imported']({detail:{records:[{kind:'cash_expense',id:'direct-1'}]}});
  assert.equal(calls.at(-1).id,'direct-1');
  assert.match(elements.postImportReviewListV229.innerHTML,/直接CSV/);
+ for(const [kind,id] of [['cash_expense','cash-1'],['cash','bank-1'],['cash_expense','direct-1']])events['treasury:import-review-saved']({detail:{kind,id}});
+ assert.equal(elements.postImportReviewV229.hidden,true);
+ assert.equal(elements.postImportReviewListV229.innerHTML,'');
+ assert.equal(JSON.parse(disk.get('householdPostImportReviewV229')).length,0);
+ assert.equal(state.cashExpenses.length,2);
  console.log('POST_IMPORT_CANONICAL_EDITOR_V229_PASS');
 }
 main().catch(err=>{console.error(err);process.exitCode=1});

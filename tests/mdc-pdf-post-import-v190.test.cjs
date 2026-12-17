@@ -36,3 +36,6 @@ assert.equal(p.added,0,'Existing PDF remains the canonical copy');
 assert.equal(p.duplicates,1,'The original statement is recognized as already imported');
 assert.equal(st.purchaseEvents[0].count_in_spending,undefined);
 console.log('PDF_IMPORT_READ_ONLY_V192_PASS');
+assert.equal(api.mountAudit,undefined,'No permanent PDF audit card');
+assert.doesNotMatch(pdf,/MDC PDF 重複登録の点検/);
+assert.doesNotMatch(importer,/二重計上の点検欄を確認/);

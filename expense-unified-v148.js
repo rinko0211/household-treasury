@@ -515,6 +515,7 @@ function render(){
  if(!specialView){
  html+='<details class="hub-card" id="hubRecoveryToolsV244"'+(recoveryOpen?' open':'')+'><summary style="cursor:pointer;font-weight:750">明細の復旧・重複確認</summary>';
  if(recoveryOpen){
+ html+='<button type="button" class="hub-edit" id="hubCrossRestoreV245">重複確認で除外した明細を復元</button>';
  const previousPdf=window.householdManualExpenseDeleteV192?.legacyExcludedPdf?.(st)||[];
  if(previousPdf.length)html+='<details class="hub-card" id="hubLegacyPdfRecoveryV192">'+
    '<summary style="cursor:pointer;font-weight:700">旧版で非計上にした公式PDFを復旧（'+previousPdf.length+'件）</summary>'+
@@ -623,6 +624,7 @@ function bind(root,reviewFlags=[],reviewState=null){
  });
  const recovery=$('hubRecoveryToolsV244');
  if(recovery)recovery.addEventListener('toggle',()=>{if(recoveryOpen===recovery.open)return;recoveryOpen=recovery.open;render()});
+ $('hubCrossRestoreV245')?.addEventListener('click',()=>window.householdCrossSourceAuditV201?.openRecovery?.());
  const review=$('hubReviewV157');
  if(review)review.addEventListener('toggle',()=>{
    reviewOpen=review.open;

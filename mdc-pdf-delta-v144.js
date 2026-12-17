@@ -482,38 +482,7 @@
     return out;
   }
 
-  function mountAudit(){
-    const root=document.querySelector('#imports .grid');
-    if(!root)return;
-    let box=document.getElementById('mdcDuplicateAuditV144');
-    if(!box){
-      box=document.createElement('div');box.id='mdcDuplicateAuditV144';box.className='card full';
-      root.appendChild(box);
-    }
-    const items=duplicatesAudit(stateNow()),cross=crossCardWarnings(stateNow());
-    box.innerHTML='<div class="title">MDC PDF 重複登録の点検</div>'+
-      '<div class="tiny">既存データを自動削除しません。別ファイルから取り込まれた、同一カード・請求月・利用日・店舗・金額・同一出現番号の重複候補だけ表示します。</div>'+
-      (cross.length?'<div class="note" style="margin-top:8px">カード識別名が異なる明細で '+cross.length+
-        '組の一致候補があります。実際に別カードの可能性もあるため自動整理しません。'+
-        cross.slice(0,8).map(x=>'<div class="tiny">'+esc(x.record.purchase_date)+' '+esc(x.record.merchant_raw)+
-          ' '+yen(x.record.original_amount)+' / '+x.identities.map(esc).join(' と ')+'</div>').join('')+'</div>':'')+
-      (items.length?'<div class="note" style="margin-top:8px">'+items.length+
-         '件の重複疑い（参照専用）。公式PDFの明細はこの画面から削除できません。</div>'+
-         '<details><summary>登録済みPDFの重複疑い</summary>'+
-         items.slice(0,100).map(v=>'<div class="row"><span>'+esc(v.record.purchase_date)+' '+
-           esc(v.record.merchant_raw)+'（'+esc(cardId(v.record))+'）'+
-           '<div class="tiny">'+esc(v.record.source_file)+' / '+esc(v.original.source_file)+'</div></span><b>'+
-           yen(v.record.original_amount)+'</b></div>').join('')+'</details>'
-       :'<div class="tiny">同一カード内の明確な重複候補は見つかりませんでした。</div>');
-    // Imported statement sources remain immutable.
-    // Remove assistant/manual duplicate entries from individual expense rows.
-  }
+  // Post-import PDF warnings share the common duplicate-review popup.
   window.householdMdcPdfDeltaV144={signature,parse,plan,dryRun,previewPdf,setImportApprovals,
-    duplicatesAudit,crossCardWarnings,mountAudit};
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountAudit,{once:true});
-  else setTimeout(mountAudit,0);
-  document.addEventListener('click',e=>{
-    if(e.target.closest?.('[data-page="imports"]'))setTimeout(mountAudit,0);
-  });
-  window.addEventListener('treasury:expenses-imported',()=>setTimeout(mountAudit,0));
+    duplicatesAudit,crossCardWarnings};
 })();

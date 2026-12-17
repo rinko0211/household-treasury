@@ -14,7 +14,7 @@
     const label=document.createElement('label');
     label.id='mobileCsvPickerV73';label.htmlFor='csvInput';label.className='btn';
     label.style.cssText='display:flex;min-height:68px;width:100%;align-items:center;justify-content:center;flex-direction:column;gap:5px;text-align:center;cursor:pointer';
-    label.innerHTML='<b>CSV / TSVを選択</b><span class="tiny">銀行・カード明細。複数ファイル選択可</span>';
+    label.innerHTML='<b>CSV / TSV / JSONを選択</b><span class="tiny">銀行・カード明細、家計更新。複数ファイル選択可</span>';
     drop.replaceChildren(label,input);
     drop.style.padding='0';drop.style.border='0';drop.style.cursor='default';
   }

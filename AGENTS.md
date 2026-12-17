@@ -12,3 +12,7 @@ Critical active policies (confirmed 2026-11-01):
 - Never publish private personal data in this public repository (real salary, budgets/card allocation, amounts for actual purchases, bank statements, backups, share tokens, identifiers). Keep details in encrypted user state; prefer synthetic fixtures.
 
 For financial answers: distinguish verified past log decisions, current user approvals, live app data, planning assumptions, and projections. Do not claim the app's real financial records were modified unless the change was confirmed.
+
+## UI and import consolidation
+- Use the existing common Import entry point for routine CSV/PDF/JSON workflows. Do not introduce one-off repair forms or parallel import screens for individual updates. Full backup restore remains separate from ordinary import.
+- Keep maintenance and recovery functions available on demand, but do not run their whole-history scans on routine screen rendering. Preserve actual records and already-applied user changes.

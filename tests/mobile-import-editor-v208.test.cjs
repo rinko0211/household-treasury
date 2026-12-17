@@ -32,7 +32,11 @@ test('long encoded Japanese names display readably while imports are batched and
  const start=app.indexOf('// Display-only decoding:');
  const end=app.indexOf('function importRuleSpec(',start);
  assert.ok(start>0&&end>start);
- const source=app.slice(start,end);
+ const routerStart=app.indexOf('async function importCommonFileV244(');
+ const routerEnd=app.indexOf('// PLANNING_PATCH_V242_END',routerStart);
+ assert.ok(routerStart>0&&routerEnd>routerStart);
+ const source=app.slice(start,end)+'\n'+app.slice(routerStart,routerEnd);
+ assert.doesNotMatch(fs.readFileSync('import-engine-v28.js','utf8'),/readCsv\s*=/,'No legacy import renderer may replace the common router');
  const panels=[],collection={prepend:x=>panels.unshift(x)},renders=[];
  const context={
   document:{createElement:()=>({style:{},innerHTML:'',className:''})},
@@ -42,7 +46,7 @@ test('long encoded Japanese names display readably while imports are batched and
   importOne:async file=>{
     if(file.name==='error.csv')throw Error('bad csv');
     if(file.name==='repeat.csv')return {source:'既存',added:0,duplicates:1,skipped:true};
-    return {source:'支払方法付き購入CSV',added:2,duplicates:0,review:0};
+    return {source:'支払方法付き購入CSV',added:2,duplicates:0,review:0,read:2,autoClassified:2,linkedCount:1};
   },
   render:()=>renders.push(1),
  };
@@ -53,6 +57,8 @@ test('long encoded Japanese names display readably while imports are batched and
  assert.equal(panels.length,3);
  assert.ok(panels[2].innerHTML.includes('タイヤ組み換え'));
  assert.ok(!panels[2].innerHTML.includes('%E3%82'));
+ assert.match(panels[2].innerHTML,/自動リンク/);
+ assert.match(panels[2].innerHTML,/自動分類/);
  assert.match(panels[0].innerHTML,/取込停止/);
  assert.equal(context.testApi.importDisplayName({name:'JAL_%ZZ.csv'}),'JAL_%ZZ.csv');
 });

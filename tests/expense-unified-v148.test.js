@@ -528,7 +528,12 @@ ok(semanticEditorSource.includes("o.potential_prepaid_topup=false"),
  eq(state.purchaseEvents[pIdx].count_in_spending,undefined,'PDF canonical row untouched');
  const after=window.householdUsageLedgerV157.calculate(state,'2026-10','payday').consumption;
  eq(before-after,777,'Only manual duplicate removed from expenses totals');
- ok(root.innerHTML.includes('削除した手動明細を復元'),'Restore section remains on expense page');
+ ok(root.innerHTML.includes('明細の復旧・重複確認'),'Recovery tools remain on expense page');
+ ok(!root.innerHTML.includes('削除した手動明細を復元'),'Closed recovery does not render historical rows');
+ const recovery=dom.get('hubRecoveryToolsV244');
+ ok(!!recovery,'Recovery disclosure exists');
+ recovery.open=true;for(const fn of recovery.evt.toggle||[])fn();
+ ok(root.innerHTML.includes('削除した手動明細を復元'),'Restore section available when opened');
  const restore=root.querySelectorAll('[data-hub-restore]').find(x=>x.dataset.hubRestore==='cash:'+idx);
  ok(!!restore,'Restore link points to same record');
  restore.click();
@@ -536,6 +541,8 @@ ok(semanticEditorSource.includes("o.potential_prepaid_topup=false"),
  eq(window.householdUsageLedgerV157.calculate(state,'2026-10','payday').consumption,before,
    'Restoration makes exactly one manual expense count again');
  eq(backups,2,'Pre-change backups taken for delete and restore');
+ const currentRecovery=dom.get('hubRecoveryToolsV244');currentRecovery.open=false;for(const fn of currentRecovery.evt.toggle||[])fn();
+ ok(!root.innerHTML.includes('削除した手動明細を復元'),'Recovery rows unloaded after closing');
  state.cashExpenses.pop();state.purchaseEvents.pop();app.render();
 }
 // v193: independent fixed/variable/personal selection. Pink expenses are

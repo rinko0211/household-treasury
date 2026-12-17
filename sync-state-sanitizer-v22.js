@@ -72,13 +72,13 @@
   injectClassic('./storage-budget-v55.js?v=124', 'data-household-storage-budget-v55');
   injectClassic('./master-manager-v27.js?v=110', 'data-household-master-v27');
   injectClassic('./card-settings-unified-v77.js?v=171', 'data-household-card-settings-unified-v77');
-  injectClassic('./import-engine-v28.js?v=28', 'data-household-import-v28');
+  injectClassic('./import-engine-v28.js?v=244', 'data-household-import-v28');
   injectClassic('./csv-parser-v73.js?v=73', 'data-household-csv-parser-v73');
   injectClassic('./asset-snapshot-v85.js?v=85', 'data-household-asset-snapshot-v85');
   // v100 renders imported assetSnapshots directly on Wealth; no manual monthly snapshot required.
   injectClassic('./asset-chart-v100.js?v=100', 'data-household-asset-chart-v100');
   injectClassic('./date-normalizer-v75.js?v=75', 'data-household-date-normalizer-v75');
-  injectClassic('./mobile-import-v73.js?v=73', 'data-household-mobile-import-v73');
+  injectClassic('./mobile-import-v73.js?v=244', 'data-household-mobile-import-v73');
   injectClassic('./mufg-import-integrity-v65.js?v=65', 'data-household-mufg-import-v65');
   injectClassic('./phase2-reconcile-ui-v29.js?v=29', 'data-household-reconcile-v29');
   // v34 expense-scope UI/normalizer retired in v65. Semantic v47 is the canonical migration/classification layer.

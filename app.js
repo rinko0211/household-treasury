@@ -98,6 +98,7 @@ function updateBankBalanceKpiV237(actual,projected,asOf,now=today()){
 window.updateBankBalanceKpiV237=updateBankBalanceKpiV237;
 
 function injectUi(){
+  ensurePlanningPatchUiV243();
   const cashLabel=$('kpiCash')?.parentElement?.querySelector('.muted');if(cashLabel)cashLabel.textContent='記録残高';
   const safeLabel=$('kpiInvest')?.parentElement?.querySelector('.muted');if(safeLabel)safeLabel.textContent='安全に使える額';
   if(!$('kpiMonthEnd')){
@@ -429,18 +430,54 @@ function preparePlanningPatchV242(current,patch){
  if(changed.length&&next.masters)next.masters.updatedAt=new Date().toISOString();
  return {next,changed,skipped};
 }
+function parsePlanningJsonV243(raw){
+ return JSON.parse(String(raw||'').replace(/^\uFEFF/,'').trim());
+}
+function planningPatchFeedbackV243(message){
+ const el=$('planningPatchFeedbackV243');if(el)el.textContent=message;
+}
+function readPlanningPatchV243(obj){
+ if(obj?.format!=='treasury-planning-patch-v1')throw Error('部分更新専用JSONを選択してください。通常のバックアップは対象外です。');
+ const p=preparePlanningPatchV242(state,obj);
+ return {p,message:['家計の部分更新（既存明細・残高は保持）',...p.changed,...p.skipped].join('\n')};
+}
+function previewPlanningPatchV243(obj){
+ const result=readPlanningPatchV243(obj);
+ $('planningPatchTextV243').value=JSON.stringify(obj,null,2);
+ planningPatchFeedbackV243(result.message);
+ $('planningPatchApplyV243').disabled=!result.p.changed.length;
+ return result;
+}
 function importPlanningPatchV242(obj){
  if(obj?.format!=='treasury-planning-patch-v1')return false;
- const p=preparePlanningPatchV242(state,obj);
- const message=['家計の部分更新（既存明細・残高は保持）',...p.changed,...p.skipped].join('\n');
- if(!p.changed.length){alert(message);return true}
- if(!confirm(message+'\n\nこの内容を保存しますか？'))return true;
- window.treasuryRecoverySnapshot?.('家計部分更新直前');
- if(window.replaceTreasuryState(p.next)!==false){
-   window.setTreasurySaveStatus?.('家計部分更新済み');
-   window.cloudSyncOnLocalSave?.();
- }
+ previewPlanningPatchV243(obj);
+ $('planningPatchV243')?.scrollIntoView?.({block:'nearest'});
  return true;
+}
+function ensurePlanningPatchUiV243(){
+ if($('planningPatchV243'))return;
+ const host=document.querySelector('#settings .grid');if(!host)return;
+ const box=document.createElement('div');box.id='planningPatchV243';box.className='card full';
+ box.innerHTML='<div class="title">家計・マスター部分更新 <span class="tag">v243</span></div><p class="tiny">給与・大型支出などの更新専用。既存の明細や残高は上書きしません。</p><div class="controls"><button class="btn secondary" type="button" id="planningPatchChooseV243">更新JSONを選択</button><input type="file" id="planningPatchFileV243" style="display:none"></div><label for="planningPatchTextV243" class="tiny">ファイルを選択できない場合はJSONの内容を貼り付け</label><textarea id="planningPatchTextV243" rows="4" style="width:100%;box-sizing:border-box" placeholder="更新JSON"></textarea><div class="controls"><button class="btn secondary" type="button" id="planningPatchPreviewV243">変更内容を確認</button><button class="btn" type="button" id="planningPatchApplyV243" disabled>部分更新を保存</button></div><pre id="planningPatchFeedbackV243" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>';
+ const backup=$('importJson')?.closest?.('.card');if(backup)backup.after(box);else host.prepend(box);
+ const input=$('planningPatchFileV243'),area=$('planningPatchTextV243'),apply=$('planningPatchApplyV243');
+ const fail=e=>{apply.disabled=true;planningPatchFeedbackV243('読み込み失敗：'+String(e?.message||e))};
+ $('planningPatchChooseV243').onclick=()=>input.click();
+ input.onchange=()=>{const file=input.files?.[0];if(!file)return;apply.disabled=true;planningPatchFeedbackV243('更新ファイルを読み込み中');const reader=new FileReader();reader.onload=()=>{try{previewPlanningPatchV243(parsePlanningJsonV243(reader.result))}catch(e){fail(e)}finally{input.value=''}};reader.onerror=()=>{fail(reader.error||Error('ファイルを開けません'));input.value=''};try{reader.readAsText(file)}catch(e){fail(e);input.value=''}};
+ area.oninput=()=>{apply.disabled=true;planningPatchFeedbackV243('変更内容を確認してください。')};
+ $('planningPatchPreviewV243').onclick=()=>{try{previewPlanningPatchV243(parsePlanningJsonV243(area.value))}catch(e){fail(e)}};
+ apply.onclick=()=>{
+   try{
+     const {p,message}=readPlanningPatchV243(parsePlanningJsonV243(area.value));
+     if(!p.changed.length){planningPatchFeedbackV243(message);apply.disabled=true;return}
+     window.treasuryRecoverySnapshot?.('家計部分更新直前');
+     const saved=window.replaceTreasuryState(p.next);
+     if(saved===false){planningPatchFeedbackV243('変更なし。再度確認してください。');apply.disabled=true;return}
+     window.setTreasurySaveStatus?.('家計部分更新済み');
+     planningPatchFeedbackV243('端末保存済み\n'+message);apply.disabled=true;
+     try{window.cloudSyncOnLocalSave?.()}catch(e){planningPatchFeedbackV243('端末保存済み・同期エラー：'+String(e?.message||e)+'\n'+message)}
+   }catch(e){fail(e)}
+ };
 }
 // PLANNING_PATCH_V242_END
 
@@ -455,7 +492,7 @@ function importBackupState(obj){
   try{window.repairTreasuryBankBalances?.()}catch{}
 }
 $('importJson').onclick=()=>$('jsonInput').click();
-$('jsonInput').onchange=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const obj=JSON.parse(r.result);if(!importPlanningPatchV242(obj)&&!importRuleSpec(obj))importBackupState(obj)}catch{alert('JSONを読み込めませんでした')}finally{input.value=''}};r.readAsText(f)};
+$('jsonInput').onchange=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const obj=parsePlanningJsonV243(r.result);if(!importPlanningPatchV242(obj)&&!importRuleSpec(obj))importBackupState(obj)}catch(err){alert('JSONを読み込めませんでした：'+String(err?.message||err))}finally{input.value=''}};r.onerror=()=>{alert('ファイルを開けません：'+String(r.error?.message||'不明なエラー'));input.value=''};r.readAsText(f)};
 
 function ensureHeaderImportShortcut(){
   // Use one header shortcut without changing the sticky Import tab or its router.

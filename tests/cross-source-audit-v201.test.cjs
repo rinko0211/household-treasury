@@ -161,3 +161,5 @@ test('two separately reported manual entries are warning candidates, not auto-ex
  assert.equal(q.review,1);
  assert.equal(e.writes,0);
 });
+
+test('duplicate UI is import-triggered, not mounted on startup or page change',()=>{assert.doesNotMatch(source,/DOMContentLoaded|pageshow|householdShareCloudSyncedV160/);assert.match(source,/function notifyAfterImport/);assert.match(source,/if\(!results.candidates.length&&!results.oversized&&!warning\)/);assert.match(source,/aria-modal/);assert.equal(typeof make().audit.openRecovery,'function')});

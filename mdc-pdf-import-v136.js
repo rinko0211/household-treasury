@@ -342,15 +342,11 @@
             try{result=await importOne(synthetic)}
             finally{window.householdMdcPdfDeltaV144?.setImportApprovals?.(null)}
 
-            // The ledger was saved; never silently drop an existing receipt.
-            // Prompt a manual one-to-one cross-source review.
-            const remainingCross=window.householdJalCrossSourceV166?.scan?.()||[];
-
+            // Post-import warnings are presented by the common review popup.
             const months=[...new Set(p.entries.map(e=>e.date.slice(0,7)))].sort();
             const counts=Object.fromEntries(months.map(month=>[month,p.entries.filter(e=>e.date.startsWith(month)).length]));
             status.innerHTML='<b>取込済み</b>：新規'+Number(result.added||0)+'件、既存'+Number(result.duplicates||0)+'件、旧CSVから置換'+Number(result.migratedCash||0)+'件、金額違いの旧明細から置換'+Number(result.manualReplaced||0)+'件、旧版データ識別更新'+Number(result.upgraded||0)+'件。'+
               ((result.issues||[]).length?'<div class="tiny">'+(result.issues||[]).map(esc).join(' / ')+'</div>':'')+
-              (remainingCross.length?'<div class="note" style="color:#ffd38e">取込後にも未照合の候補 '+remainingCross.length+'組があります。二重計上の点検欄を確認してください。</div>':'')+
               '<div class="tiny">利用月：'+months.map(m=>m+'（'+counts[m]+'件）').join('、')+'。支払月'+p.paymentDate.slice(0,7)+'ではありません。</div>'+
               '<div class="controls" id="mdcPdfMonthLinksV139"></div>';
             const host=card.querySelector('#mdcPdfMonthLinksV139');

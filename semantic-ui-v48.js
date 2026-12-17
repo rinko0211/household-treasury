@@ -337,7 +337,7 @@
   // Import uses the actual 支出 editor; only the mount location changes.
   const EDITOR_OVERLAY_STYLE='display:none;position:fixed;inset:0;z-index:13000;background:rgba(3,8,20,.72);padding:14px;overflow:auto';
   function importEditSaved(ctx,kind,id){
-    if(ctx?.source==='imports'&&typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')
+    if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')
       window.dispatchEvent(new CustomEvent('treasury:import-review-saved',{detail:{kind,id}}));
   }
   function nextAfterSave(ctx,next){

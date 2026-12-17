@@ -40,7 +40,8 @@ function loadReview(){
   const value=JSON.parse(window.localStorage?.getItem(STORAGE_KEY)||'[]');
   if(Array.isArray(value))items=value.filter(x=>
    x&&['purchase','cash_expense','cash'].includes(x.kind)&&typeof x.id==='string'&&
-   x.id.length<=200).slice(-MAX_ITEMS).map(x=>({kind:x.kind,id:x.id,reviewed:x.reviewed===true}));
+   x.id.length<=200&&x.reviewed!==true).slice(-MAX_ITEMS).map(x=>({kind:x.kind,id:x.id,reviewed:false}));
+  persistReview();
  }catch{items=[]}
 }
 function lookup(item,st=raw()){
@@ -55,15 +56,15 @@ function itemDate(item,row){return item.kind==='purchase'?row.purchase_date:row.
 function itemAmount(item,row){return Math.abs(Number(item.kind==='purchase'?row.original_amount:row.amount)||0)}
 function label(item,row){
  if(!row)return '別の支払方法に変更済み／元明細なし';
- const spend=row.spending_class==='SPECIAL'?'特別費':'通常費';
+ const spend=/^\d{4}-(WINTER|SPRING)$/.test(String(row.bonus_period_v241||''))?'ボーナス':row.spending_class==='SPECIAL'?'特別費':'通常費';
  const nature=String(row.expense_bucket_v193||row.cost_nature||'AUTO');
  const n={PERSONAL:'個人費',FIXED:'固定費',VARIABLE:'変動費',REVIEW:'要確認',AUTO:'自動判定'}[nature]||'自動判定';
  const owner=nature==='PERSONAL'?row.personal_owner_v193==='wife'?'（妻）':row.personal_owner_v193==='self'?'（本人）':'（対象未設定）':'';
  return spend+' / '+n+owner;
 }
 function nextFor(kind,id){
- const index=items.findIndex(x=>x.kind===String(kind)&&x.id===String(id));
- for(let i=index+1;i<items.length;i++)if(!items[i].reviewed&&lookup(items[i]))
+ const index=items.findIndex(x=>x.kind===String(kind)&&x.id===String(id)),st=raw();
+ for(let i=index+1;i<items.length;i++)if(!items[i].reviewed&&lookup(items[i],st))
   return {kind:items[i].kind,id:items[i].id};
  return null;
 }
@@ -79,9 +80,7 @@ function mount(){
  host.style.cssText='margin-top:4px;overflow-wrap:anywhere';
  host.innerHTML='<div class="title" style="margin-bottom:6px">取込直後の明細を確認・編集</div>'+
   '<p class="tiny" id="postImportReviewStatusV229" role="status" aria-live="polite"></p>'+
-  '<p class="tiny">下の明細を選ぶと、支出ページと全く同じ編集フォームが開きます。'+
-  '通常／特別・固定／変動／個人費・妻／本人・カテゴリ・サブカテゴリ・支払カードまで設定して保存できます。'+
-  '未編集の明細も既に登録済みです。</p>'+
+  '<p class="tiny">未確認の取込明細のみ。保存すると一覧から消えます。元の明細は登録済みです。</p>'+
   '<div id="postImportReviewListV229" style="max-height:260px;overflow:auto;margin-top:9px"></div>'+
   '<div id="postImportInlineEditorV229" style="margin-top:12px"></div>'+
   '<div class="controls" style="margin-top:9px"><button type="button" class="btn secondary" data-postimport-hide>この一覧を閉じる</button></div>';
@@ -94,7 +93,7 @@ function mount(){
    const editor=$('transactionEditorV108');
    if(editor?._editContext?.source==='imports'&&editor.style.display!=='none')
      editor.querySelector('[data-v108-tx-close]')?.click();
-   host.hidden=true;
+   items=[];current=null;persistReview();renderList();
   }
  });
  host.hidden=!items.length;
@@ -105,12 +104,14 @@ function renderList(){
  if(!mountNoRecursion())return;
  const list=$('postImportReviewListV229'),status=$('postImportReviewStatusV229');
  if(!list||!status)return;
- const st=raw();
- const pending=items.filter(x=>!x.reviewed&&lookup(x,st)).length;
- status.textContent=items.length?('最近取り込んだ明細 '+items.length+'件 ・ 編集済み '+(items.length-pending)+'件 ・ 未確認 '+pending+'件'):
-  '取込後、新規または更新された明細がここに表示されます。';
- list.innerHTML=items.map((item,i)=>{
-  const row=lookup(item,st),id=key(item.kind,item.id),selected=current===id;
+ const st=raw(),index=new Map();
+ for(const kind of ['purchase','cash_expense','cash'])sourceRows(st,kind).forEach((row,i)=>index.set(key(kind,rowId(kind,row,i)),row));
+ const pending=items.filter(x=>!x.reviewed&&index.has(key(x.kind,x.id)));
+ if(pending.length!==items.length){items=pending;persistReview()}
+ host.hidden=!items.length;
+ status.textContent=items.length?'未確認 '+items.length+'件':'';
+ list.innerHTML=items.map(item=>{
+  const id=key(item.kind,item.id),row=index.get(id),selected=current===id;
   return '<button type="button" class="btn secondary" data-postimport-kind="'+esc(item.kind)+
    '" data-postimport-id="'+esc(item.id)+'" style="display:flex;width:100%;gap:8px;align-items:center;'+
    'justify-content:space-between;text-align:left;margin-top:6px;white-space:normal;'+
@@ -119,7 +120,7 @@ function renderList(){
    '<span class="tiny" style="display:block">'+esc(row?String(itemDate(item,row)||'')+' ・ '+label(item,row):
      '支払方法変更済み')+'</span></span>'+
    '<span style="flex-shrink:0;text-align:right"><b>'+ (row?yen(itemAmount(item,row)):'—')+
-   '</b><span class="tiny" style="display:block">'+(item.reviewed?'編集済み':'編集する')+'</span></span></button>';
+   '</b><span class="tiny" style="display:block">'+'編集する'+'</span></span></button>';
  }).join('');
 }
 function mountNoRecursion(){return host?.isConnected?host:null}
@@ -135,17 +136,18 @@ function open(kind,id){
 function receive(records,autoOpen=true){
  if(!Array.isArray(records)||!records.length)return;
  let appended=0,first=null;
+ const st=raw();
  for(const ref of records){
   const kind=String(ref?.kind||''),id=String(ref?.id||'');
   if(!['purchase','cash_expense','cash'].includes(kind)||!id||id.length>200)continue;
-  if(!lookup({kind,id}))continue;
+  if(!lookup({kind,id},st))continue;
   if(items.some(x=>x.kind===kind&&x.id===id))continue;
   items.push({kind,id,reviewed:false});appended++;if(!first)first={kind,id};
  }
  if(!appended)return;
  if(items.length>MAX_ITEMS)items=items.slice(-MAX_ITEMS);
  persistReview();
- mount();host.hidden=false;renderList();
+ if(!mount())return;host.hidden=false;renderList();
  if(autoOpen&&first){
   open(first.kind,first.id);
   if($('imports')?.classList?.contains('active'))
@@ -159,7 +161,7 @@ function install(){
  importOne=async function(file){
   const before=snapshot();
   const result=await previous(file);
-  if(!result?.skipped&&!result?.cancelled)receive(difference(before,snapshot()));
+  if(!result?.skipped&&!result?.cancelled){const refs=difference(before,snapshot());receive(refs);window.householdCrossSourceAuditV201?.notifyAfterImport?.(refs,{pdf:/^MDC_PDF_/i.test(String(file?.name||''))})}
   return result;
  };
  importOne.__postImportReviewV229=true;
@@ -169,15 +171,16 @@ window.householdImportPostEditV229={snapshot,difference,nextFor,receive,mount,op
 loadReview();
 window.addEventListener?.('treasury:expenses-imported',event=>{
  const refs=event?.detail?.records;
- if(refs?.length)receive(refs);
+ if(refs?.length){receive(refs);window.householdCrossSourceAuditV201?.notifyAfterImport?.(refs)}
+ if(event?.detail?.source==='MDC_PDF')window.householdCrossSourceAuditV201?.notifyAfterImport?.([],{pdf:true});
 });
 window.addEventListener?.('treasury:import-review-saved',event=>{
  const kind=String(event?.detail?.kind||''),id=String(event?.detail?.id||'');
  const item=items.find(x=>x.kind===kind&&x.id===id);
  if(!item)return;
- item.reviewed=true;persistReview();renderList();
+ items=items.filter(x=>x!==item);if(current===key(kind,id))current=null;persistReview();renderList();
 });
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{mount();install()},{once:true});
-else {mount();install()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{if(items.length)mount();install()},{once:true});
+else {if(items.length)mount();install()}
 if(!install())window.setTimeout?.(install,0);
 })();

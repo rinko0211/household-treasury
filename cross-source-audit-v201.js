@@ -261,22 +261,25 @@ function restore(ref,confirmed=false){
  return {restored:1,amount:target.amount};
 }
 function mount(){
- const root=document.querySelector('#imports .grid');
+ const root=document.body;
  if(!root||$('crossSourceAuditV201'))return false;
  const el=document.createElement('div');
- el.id='crossSourceAuditV201';el.className='card full';
- el.innerHTML='<div class="title">CSV・PDF・手入力の横断重複点検</div>'+
+ el.id='crossSourceAuditV201';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-labelledby','crossSourceTitleV245');
+ el.style.cssText='position:fixed;inset:0;z-index:11000;background:#000a;display:flex;align-items:center;justify-content:center;padding:12px';
+ el.innerHTML='<div class="card" style="width:min(100%,720px);max-height:86dvh;overflow:auto;box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="title" id="crossSourceTitleV245">取込後の重複確認</div><button type="button" class="btn secondary" id="crossSourceCloseV245">閉じる</button></div>'+
   '<p class="tiny">銀行引落・カード請求は購入とは別の資金移動として扱います。'+
   '計上済みのカード購入、旧レシート、現金記録を横断して照合します。'+
   '一致しても自動削除・自動除外しません。同じ日に同額を2回購入した可能性は人が確認してください。</p>'+
-  '<button type="button" class="btn secondary" id="crossSourceRefreshV201">現在の明細を点検</button>'+
+  '<div id="crossSourcePdfWarningsV245"></div>'+
   '<div id="crossSourceSummaryV201" class="note" role="status" style="margin:10px 0"></div>'+
   '<div id="crossSourcePairsV201" style="max-height:440px;overflow:auto"></div>'+
   '<details><summary>以前に計上除外した明細を確認・復元</summary>'+
   '<div id="crossSourceExcludedV201" style="max-height:200px;overflow:auto"></div></details>'+
-  '<button type="button" class="btn" id="crossSourceApplyV201" style="margin-top:9px" disabled>選択した照合結果を反映</button>';
+  '<button type="button" class="btn" id="crossSourceApplyV201" style="margin-top:9px" disabled>選択した照合結果を反映</button></div>';
  root.appendChild(el);
- $('crossSourceRefreshV201').onclick=render;
+ $('crossSourceCloseV245').onclick=close;
+ el.addEventListener('click',e=>{if(e.target===el)close()});
+ el.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
  $('crossSourceApplyV201').onclick=()=>{
   const selections=[...el.querySelectorAll('[data-cross-key]')].map(x=>{
    const action=x.querySelector('select')?.value||'';
@@ -297,19 +300,34 @@ function mount(){
      '件 '+fmt(outcome.amount)+'。クラウド同期を確認してください。';
   }catch(err){$('crossSourceSummaryV201').textContent='未適用：'+String(err.message||err)}
  };
- render();return true;
+ return true;
 }
-let currently=new Map();
-function render(){
+let currently=new Map(),activeScope=null,activePdf=false,restoreOnly=false,previousFocus=null;
+function close(){const el=$('crossSourceAuditV201');if(el)el.remove();currently.clear();activeScope=null;activePdf=false;restoreOnly=false;previousFocus?.focus?.();previousFocus=null}
+function relevant(results,scope,st){
+ if(!scope||!scope.size)return results;
+ const hit=x=>{const r=(x.kind==='cash'?st.cashExpenses:st.purchaseEvents)?.[x.index];const id=String(x.kind==='cash'?r?.id||'cash-expense:'+x.index:r?.purchase_id||'purchase:'+x.index);return scope.has((x.kind==='cash'?'cash_expense':'purchase')+'\u0000'+id)};
+ const candidates=results.candidates.filter(x=>hit(x.keep)||hit(x.duplicate));
+ return {...results,candidates,high:candidates.filter(x=>x.level==='high').length,review:candidates.filter(x=>x.level==='review').length,blocked:candidates.filter(x=>x.level==='blocked').length};
+}
+function pdfWarnings(st){
+ if(!activePdf)return '';
+ const api=window.householdMdcPdfDeltaV144,items=api?.duplicatesAudit?.(st)||[],cross=api?.crossCardWarnings?.(st)||[];
+ if(!items.length&&!cross.length)return '';
+ return '<div class="note"><b>PDFの登録済み明細に関する注意（参照のみ）</b>'+ (items.length?'<div class="tiny">同一カードの重複疑い '+items.length+'件</div>'+items.slice(0,8).map(x=>'<div class="tiny">'+esc(x.record.purchase_date+' '+x.record.merchant_raw)+' '+fmt(x.record.original_amount)+'</div>').join(''):'')+(cross.length?'<div class="tiny">別カード識別の一致候補 '+cross.length+'組。自動除外しません。</div>'+cross.slice(0,8).map(x=>'<div class="tiny">'+esc(x.record.purchase_date+' '+x.record.merchant_raw)+' '+fmt(x.record.original_amount)+'</div>').join(''):'')+'</div>';
+}
+function render(precomputed=null){
  if(!$('crossSourceAuditV201'))return;
- const results=scan();
+ const st=stateNow();
+ const results=precomputed|| (restoreOnly?{candidates:[],scanned:0,high:0,review:0,blocked:0}:relevant(scan(st),activeScope,st));
+ $('crossSourcePdfWarningsV245').innerHTML=pdfWarnings(st);
  currently=new Map(results.candidates.map(p=>[p.key,p]));
  const summary=$('crossSourceSummaryV201'),host=$('crossSourcePairsV201');
  summary.textContent='計上済み購入 '+results.scanned+'件を照合｜一致可能性が高い '+results.high+
   '組・要確認 '+results.review+'組・カード等不一致 '+results.blocked+'組'+
   (results.oversized?'｜大量の同日同額候補は保留 '+results.oversized+'件':'')+
   '。自動計上除外 0件。';
- const excludedList=excluded().slice(0,100);
+ const excludedList=excluded(st).slice(0,100);
  const excludedHost=$('crossSourceExcludedV201');
  if(excludedHost){
   excludedHost.innerHTML=excludedList.length?excludedList.map(x=>
@@ -345,19 +363,30 @@ function render(){
  });
  $('crossSourceApplyV201').disabled=true;
 }
-function attach(){
- if(!mount())return false;
- window.addEventListener?.('treasury:expenses-imported',()=>render());
- window.addEventListener?.('householdShareCloudSyncedV160',()=>render());
- if(typeof readCsv==='function'&&!readCsv.__crossAuditV201){
-  const previous=readCsv;
-  readCsv=async function(...args){const r=await previous(...args);render();return r};
-  readCsv.__crossAuditV201=true;
- }
- return true;
+// Run only after an actual import; no startup/page/sync scans. Coalesce
+// direct receipt events and the generic importer notification.
+let pendingRefs=new Set(),pendingPdf=false,timer=null;
+function notifyAfterImport(refs=[],options={}){
+ for(const x of refs||[])if(x?.id&&['purchase','cash_expense'].includes(x.kind))pendingRefs.add(x.kind+'\u0000'+x.id);
+ pendingPdf=pendingPdf||options.pdf===true;
+ if(!pendingRefs.size&&!pendingPdf)return;
+ if(timer!==null)clearTimeout(timer);
+ timer=setTimeout(()=>{
+  timer=null;const refs=pendingRefs,pdf=pendingPdf;pendingRefs=new Set();pendingPdf=false;
+  const st=stateNow();
+  if($('crossSourceAuditV201')){for(const x of activeScope||[])refs.add(x)}
+  activeScope=refs;activePdf=pdf||activePdf;restoreOnly=false;
+  const results=relevant(scan(st),refs,st);
+  const warning=pdfWarnings(st);
+  if(!results.candidates.length&&!results.oversized&&!warning){if($('crossSourceAuditV201'))render(results);else{activeScope=null;activePdf=false}return}
+  if(!$('crossSourceAuditV201')){previousFocus=document.activeElement;mount()}
+  render(results);$('crossSourceCloseV245')?.focus?.();
+ },160);
 }
-window.householdCrossSourceAuditV201={scan,plan,apply,restore,excluded,mount,render,cardFamily,norm,rows};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attach,{once:true});
-else attach();
-window.addEventListener?.('pageshow',()=>{if(!attach())render()});
+function openRecovery(){
+ if($('crossSourceAuditV201'))close();
+ activeScope=null;activePdf=false;restoreOnly=true;previousFocus=document.activeElement;
+ if(mount()){render();$('crossSourceCloseV245')?.focus?.()}
+}
+window.householdCrossSourceAuditV201={scan,plan,apply,restore,excluded,notifyAfterImport,openRecovery,cardFamily,norm,rows};
 })();

@@ -103,7 +103,7 @@
   injectClassic('./semantic-observer-guard-v71.js?v=185', 'data-household-semantic-observer-guard-v71');
   injectClassic('./cash-card-reclass-v178.js?v=193', 'data-household-cash-card-reclass-v178');
   injectClassic('./card-cash-reclass-v179.js?v=193', 'data-household-card-cash-reclass-v179');
-  injectClassic('./semantic-ui-v48.js?v=241', 'data-household-semantic-ui-v48');
+  injectClassic('./semantic-ui-v48.js?v=245', 'data-household-semantic-ui-v48');
   injectClassic('./semantic-review-stability-v76.js?v=76', 'data-household-semantic-review-stability-v76');
   injectClassic('./card-identity-v51.js?v=51', 'data-household-card-identity-v51');
   injectClassic('./card-forecast-v49.js?v=226', 'data-household-card-forecast-v49');
@@ -162,19 +162,19 @@
   // v139: scope MDC statement purchases by physical card, not generic JAL card name.
   injectClassic('./mdc-card-import-scope-v139.js?v=139', 'data-household-mdc-card-scope-v139');
   // v136: parse validated MDC card PDF locally, preview, then route through existing card CSV importer.
-  injectClassic('./mdc-pdf-import-v136.js?v=212', 'data-household-mdc-pdf-import-v136');
+  injectClassic('./mdc-pdf-import-v136.js?v=245', 'data-household-mdc-pdf-import-v136');
   // v140: d-card statement CSV has its own validated ingestion and economic categories.
   // Preserve the legacy MUFG/JAL parser for every other card statement.
   // v141: opt-in read-only audit for handoff QA; no canonical state mutation.
   injectClassic('./handoff-audit-readonly-v141.js?v=141', 'data-household-handoff-audit-v141');
   injectClassic('./dcard-csv-import-v140.js?v=141', 'data-household-dcard-csv-v140');
   // v144: final PDF statement delta resolver; must load after all CSV wrappers.
-  injectClassic('./mdc-pdf-delta-v144.js?v=212', 'data-household-mdc-pdf-delta-v144');
+  injectClassic('./mdc-pdf-delta-v144.js?v=245', 'data-household-mdc-pdf-delta-v144');
   injectClassic('./mdc-cross-source-reconcile-v166.js?v=192', 'data-household-mdc-cross-source-v166');
   // v168: final owner of structured receipt CSV, after other CSV/PDF wrappers.
   injectClassic('./structured-expense-import-v168.js?v=192', 'data-household-structured-expense-v168');
   // v201: conservative all-source reconciliation audit, loaded after CSV/PDF wrappers.
-  injectClassic('./cross-source-audit-v201.js?v=201', 'data-household-cross-source-audit-v201');
+  injectClassic('./cross-source-audit-v201.js?v=245', 'data-household-cross-source-audit-v201');
   // v202: read the three receipt / detail / provisional shopping CSVs after existing providers.
   injectClassic('./receipt-bundle-import-v202.js?v=209', 'data-household-receipt-bundle-v202');
   // v213: a standalone, editable generic expense CSV import (never a forged card statement).
@@ -185,6 +185,6 @@
   injectClassic('./wife-personal-reference-v205.js?v=205','data-household-wife-reference-v205');
   // v229: show newly imported transactions and reuse exactly the same 支出 editor.
   // Keep last so that every provider's importOne wrapper is already installed.
-  injectClassic('./import-postedit-v229.js?v=229','data-household-import-postedit-v229');
+  injectClassic('./import-postedit-v229.js?v=245','data-household-import-postedit-v229');
   // v92/v93 exact d-card overlay retired in v94.
 })();

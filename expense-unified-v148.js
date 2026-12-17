@@ -68,7 +68,7 @@ function loanReference(st,viewMonth){
 }
 function fixedReference(st,viewMonth){return referenceFor(st,viewMonth,false)}
 function seasonalReference(st,viewMonth){return referenceFor(st,viewMonth,true)}
-let cycle='payday',lens='economic',scope='ordinary',bonusSelection='',month='',openBucket='',openCategory='',openSubcategory='',groups=[],annualOpen=false,reviewOpen=false;
+let cycle='payday',lens='economic',scope='ordinary',bonusSelection='',month='',openBucket='',openCategory='',openSubcategory='',groups=[],annualOpen=false,reviewOpen=false,recoveryOpen=false;
 let currentDetailBucket=null,currentDetailState=null;
 function budgetReference(st,viewMonth){
  const fixed=fixedReference(st,viewMonth),loans=loanReference(st,viewMonth);
@@ -511,8 +511,10 @@ function render(){
      '<p class="hub-muted">これらは支出に計上済みであり、別途加算しません。理由を確認し、下の「この明細を確認・編集」から確定してください。保存後も残る場合は固定・変動の個別指定やチャージ判定をご確認ください。</p>'+
      '<div id="hubReviewRowsV235">'+(reviewOpen?reviewRowsHtml(visibleFlags,st):'')+'</div></details>';
  }
- // Recovery tools are shared with the ordinary view; do not scan the entire history twice on the special view.
+ // Maintenance is opt-in: do not scan historical evidence while closed.
  if(!specialView){
+ html+='<details class="hub-card" id="hubRecoveryToolsV244"'+(recoveryOpen?' open':'')+'><summary style="cursor:pointer;font-weight:750">明細の復旧・重複確認</summary>';
+ if(recoveryOpen){
  const previousPdf=window.householdManualExpenseDeleteV192?.legacyExcludedPdf?.(st)||[];
  if(previousPdf.length)html+='<details class="hub-card" id="hubLegacyPdfRecoveryV192">'+
    '<summary style="cursor:pointer;font-weight:700">旧版で非計上にした公式PDFを復旧（'+previousPdf.length+'件）</summary>'+
@@ -550,6 +552,8 @@ function render(){
      '</div><button type="button" class="hub-edit" data-hub-restore="'+esc(x.identity)+'">この手動明細を復元</button></div>'+
      '<b>'+yen(x.amount)+'</b></div>').join(''):
      '<div class="hub-muted">削除した手動明細はありません。</div>')+'</details>';
+ }
+ html+='</details>';
  const budget=budgetReference(st,month);
  html+='<details class="hub-card" id="hubBudgetV151"><summary style="cursor:pointer;font-size:16px;font-weight:750">'+
    '毎月の基本予算（参考）'+yen(budget.total)+'</summary>'+
@@ -617,6 +621,8 @@ function bind(root,reviewFlags=[],reviewState=null){
      if(values)values.innerHTML=yearValuesHtml(currentDetailState||stateNow());
    }
  });
+ const recovery=$('hubRecoveryToolsV244');
+ if(recovery)recovery.addEventListener('toggle',()=>{if(recoveryOpen===recovery.open)return;recoveryOpen=recovery.open;render()});
  const review=$('hubReviewV157');
  if(review)review.addEventListener('toggle',()=>{
    reviewOpen=review.open;

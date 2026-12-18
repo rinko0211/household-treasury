@@ -643,7 +643,13 @@
     // Replacing rows mutates the observed app tree. Do not schedule another
     // full render for mutations produced by this render itself.
     observer?.disconnect();
-    try{prepareTransactionsPage();ensureReview();ensureFixedMaster();ensureCardSettings();renderTransactions();renderReview();renderFixed();renderCardSettings();renderCashflowTable();renderDashboardSemantic();patchCardDetails()}
+    try{
+      prepareTransactionsPage();ensureReview();ensureFixedMaster();ensureCardSettings();
+      if($('transactions')?.classList.contains('active')){renderTransactions();renderReview();patchCardDetails()}
+      if($('settings')?.classList.contains('active')){renderFixed();renderCardSettings()}
+      if($('cashflow')?.classList.contains('active'))renderCashflowTable();
+      if($('dashboard')?.classList.contains('active'))renderDashboardSemantic();
+    }
     finally{const main=document.querySelector('main.app');if(observer&&main)observer.observe(main,{childList:true,subtree:true})}
   }
   function queue(){clearTimeout(timer);timer=setTimeout(renderAll,70)}

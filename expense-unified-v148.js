@@ -134,6 +134,7 @@ function rowDetails(row,st){
    personalExpense:isPersonal,personalOwner:['wife','self'].includes(owner)?owner:'',
    manualDeleteIdentity:deletable?.identity||''};
 }
+function monthlySurplus(income,buckets){const investment=buckets.filter(g=>['ideco','investment'].includes(g.id)).reduce((a,g)=>a+n(g.amount),0),total=buckets.reduce((a,g)=>a+n(g.amount),0),expense=total-investment;return{expense,investment,nominal:income-total,real:income-expense}}
 function usageBuckets(usage,st,includePersonal=false,precomputedPersonal){
  const privateSummary=precomputedPersonal===undefined?
    window.householdPersonalLedgerV186?.presentation?.(st,usage):precomputedPersonal;
@@ -431,6 +432,7 @@ function render(){
  const visibleRow=x=>specialView?x.bonusPeriod===bonusSelection:!x.bonusPeriod;
  const visibleFlags=economic?usage.flags.filter(visibleRow):[];
  const difference=income-total,ratio=income>0?total*100/income:null;
+ const surplus=monthlySurplus(income,all);
  // When income has not been imported for the current cycle, keep the
  // category composition bar useful by using total spending as its basis.
  const chartBaseline=economic&&income<=0?total:income;
@@ -461,9 +463,11 @@ function render(){
  (usage.auditCycle&&economic?' ・ 監査サイクル明示帰属を適用':'')+'</p></div>';
  html+='<div class="hub-card">'+
  '<div class="hub-overview">'+
- '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
+ (economic&&!specialView?[
+ ['支出合計（ローン返済含む）',surplus.expense],['投資合計',surplus.investment],['名目余剰（投資後）',surplus.nominal],['実質収支（投資含む）',surplus.real]
+ ].map(([label,value])=>'<div class="hub-totals"><span>'+label+'</span><b>'+yen(value)+'</b></div>').join(''): '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
  '<div class="hub-totals hub-balance"><span>'+(economic?(specialView?'ボーナス残額':'通常収支'):'確認済み入金との差（口座移動を含む）')+'</span>'+
- '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>'+
+ '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>')+
  '</div>'+
  '<div class="hub-muted">'+(economic?'実際に購入・使用した金額と、消費ではないローン・投資拠出を分離':'銀行口座から実際に出金された金額。消費・生活費の統計ではありません')+'</div>'+
  '<div class="hub-totals"><span>'+(economic?(specialView?'賞与入金（銀行実績）':'通常収入（賞与を除く）'):'確認済み収入')+'</span><b>'+yen(income)+'</b></div>'+
@@ -721,6 +725,6 @@ function boot(){
  window.addEventListener('focus',()=>{if($('expenses')?.classList.contains('active'))render()});
  if($('expenses')?.classList.contains('active'))render();
 }
-window.householdExpenseUnifiedV148={mount,render,calculate,usageBuckets,subgroups,categoryGroups,orderDetailsByUsageDay,rowDetails,fixedReference,seasonalReference,budgetReference,masterNature,loanReference,captureEditContext,restoreEditContext,scopedBuckets,bonusBuckets,getSelection:()=>({cycle,lens,scope,bonusSelection,month,openBucket,openCategory,openSubcategory})};
+window.householdExpenseUnifiedV148={monthlySurplus,mount,render,calculate,usageBuckets,subgroups,categoryGroups,orderDetailsByUsageDay,rowDetails,fixedReference,seasonalReference,budgetReference,masterNature,loanReference,captureEditContext,restoreEditContext,scopedBuckets,bonusBuckets,getSelection:()=>({cycle,lens,scope,bonusSelection,month,openBucket,openCategory,openSubcategory})};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else setTimeout(boot,0);
 })();

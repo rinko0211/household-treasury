@@ -16,4 +16,5 @@ window.fetch = (input, init) => {
   return nativeFetch(input, init);
 };
 
-await import('./sync-v24.js?v=218');
+await import('./sync-v24.js?v=219');
+

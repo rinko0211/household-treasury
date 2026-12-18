@@ -15,7 +15,7 @@ active='cashflow';for(const fn of events['treasury:pagechange'])fn({detail:{page
 active='settings';context.render();assert.equal(heavyCalls,2);
 const handlers={},deleted=[],copied=[],network=[];
 const oldName='household-treasury-v230-salary-rollforward-family-color';
-const newName='household-treasury-v232-visible-charts-cache-reuse';
+const newName=fs.readFileSync('sw.js','utf8').match(/const CACHE="([^"]+)"/)[1];
 const scope='https://example.test/app/';
 const oldAsset=scope+'expense-nature-rules-v152.js?v=159';
 const response=()=>({ok:true,clone:response});

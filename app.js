@@ -116,7 +116,7 @@ function render(){
   // Rendering heavy forecasts and rule tables is not a dependency of Imports,
   // the transaction editor, or the separately-rendered expense hub.
   const active=document.querySelector?.('.page.active')?.id||'dashboard';
-  if(active==='imports'||active==='expenses'||active==='transactions')return;
+  if(active==='imports'||active==='expenses'||active==='transactions'||active==='sync')return;
   if(active==='settings'){
     renderRules();
     if($('cash'))$('cash').value=state.settings.cash;

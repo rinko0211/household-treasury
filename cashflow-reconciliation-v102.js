@@ -221,9 +221,10 @@
   }
 
   function routeOf(m){return String(m?.paymentRoute||m?.payment_route||'DIRECT').toUpperCase();}
-  function masterDay(m){for(const v of [m?.dueDay,m?.paymentDay,m?.day]){const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=31)return n}return 1;}
+  function masterDay(m){if(['ONCE','BIMONTHLY'].includes(String(m?.cadence||'').toUpperCase())&&/^\d{4}-\d{2}-\d{2}$/.test(String(m.plannedDate||'')))return Number(m.plannedDate.slice(8,10));for(const v of [m?.dueDay,m?.paymentDay,m?.day]){const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=31)return n}return 1;}
   function masterOccurs(m,ym){
     const cad=String(m?.cadence||'MONTHLY').toUpperCase(),month=Number(String(ym).slice(5,7));
+    if(['ONCE','BIMONTHLY'].includes(cad)){const first=String(m.plannedDate||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(first))return false;const [y,mo]=ym.split('-').map(Number),[fy,fm]=first.slice(0,7).split('-').map(Number),diff=(y-fy)*12+mo-fm;return diff>=0&&(cad==='ONCE'?diff===0:diff%2===0)}
     if(cad==='MONTHLY')return true;
     if(cad==='SEMI_FIXED')return (m.activeMonths||m.months||[]).map(Number).includes(month);
     if(cad==='ANNUAL')return Number(m.dueMonth||m.paymentMonth||m.annualMonth||m.month)===month;
@@ -233,14 +234,14 @@
     const out=[],months=monthsBetween(fromExclusive,toExclusive);
     for(const m of st.masters?.fixedExpenses||[]) {
       if(m.active===false||m.forecastEnabled===false||routeOf(m)!=='DIRECT')continue;
-      const amount=Math.abs(Number(m.amount)||0);if(!amount)continue;
+      const amount=Math.abs(Number(m.amount)||0),income=String(m.economic_type||'').toUpperCase()==='INCOME';if(!amount)continue;
       for(const ym of months) {
         if(!masterOccurs(m,ym))continue;
         const date=dateForYm(ym,masterDay(m));
         if(!inElapsedRange(date,fromExclusive,toExclusive))continue;
         out.push(compact({
-          id:`master:${m.id}:${ym}`,date,name:m.name||'固定費',amount:-amount,
-          type:String(m.cadence||'').toUpperCase()==='ANNUAL'?'MASTER_ANNUAL':'MASTER_FIXED',
+          id:`master:${m.id}:${ym}`,date,name:m.name||'固定費',amount:income?amount:-amount,
+          type:income?'MASTER_INCOME':String(m.cadence||'').toUpperCase()==='ANNUAL'?'MASTER_ANNUAL':'MASTER_FIXED',
           source:String(m.cadence||'').toUpperCase()==='ANNUAL'?'master_annual':'master_fixed',master_id:m.id
         },'BACKFILL_MASTER'));
       }
@@ -437,7 +438,7 @@
       investment:Number(st.assets?.investment)||0,
       ideco:Number(st.assets?.ideco)||0,
       other:Number(st.assets?.other)||0,
-      liabilities:Number(st.assets?.liabilities)||0
+      liabilities:window.householdLiabilityTotalV246?.(st)??(Number(st.assets?.liabilities)||0)
     };
     let changed=false;
     if(!row){

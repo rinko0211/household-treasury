@@ -12,7 +12,7 @@ for(const group of result.details){
  assert.ok(runtime.includes(group.url));
  for(const name of group.files)assert.ok(!runtime.includes('./'+name+'?v='));
 }
-assert.match(result.html,/<script type="module" src="\.\/sync-v26\.js\?v=217"><\/script>/);
+assert.match(result.html,/<script type="module" src="\.\/sync-v26\.js\?v=218"><\/script>/);
 assert.match(result.html,/<script src="\.\/recovery-safety\.js\?v=127"><\/script>/);
 assert.match(result.loader,/mobile-runtime-gate-v72\.js/);
 assert.match(result.loader,/semantic-observer-guard-v71\.js/);

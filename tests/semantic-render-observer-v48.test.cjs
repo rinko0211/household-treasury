@@ -10,9 +10,11 @@ const methods = ['prepareTransactionsPage','ensureReview','ensureFixedMaster','e
   'renderTransactions','renderReview','renderFixed','renderCardSettings','renderCashflowTable',
   'renderDashboardSemantic','patchCardDetails'];
 let active = false, rendered = 0, observer, nextTimer = 0;
+const visible = new Set(['transactions']);
 const timers = new Map();
 const context = {
   document: {querySelector: () => ({}), addEventListener: () => {}},
+  $: id => ({classList: {contains: () => visible.has(id)}}),
   window: {addEventListener: () => {}},
   MutationObserver: class {
     constructor(callback) { this.callback = callback; observer = this; }
@@ -38,4 +40,8 @@ const callback = [...timers.values()][0]; timers.clear(); callback();
 assert.equal(rendered, 2);
 assert.equal(timers.size, 0, 'The observer must ignore mutations made by renderAll');
 assert.equal(active, true, 'Observation resumes for later external updates');
+visible.clear(); visible.add('settings');
+context.window.renderSemanticUiV48();
+assert.equal(rendered, 2, 'Hidden transaction rows should not be rebuilt on Settings');
+assert.equal(timers.size, 0);
 console.log('PASS semantic UI observer does not redraw itself');

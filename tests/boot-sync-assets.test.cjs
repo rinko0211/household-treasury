@@ -5,7 +5,7 @@ const loader = fs.readFileSync('sync-v26.js','utf8');
 const sanitizer = fs.readFileSync('sync-state-sanitizer-v22.js','utf8');
 const sw = fs.readFileSync('sw.js','utf8');
 for(const path of ['sync-v26.js?v=218','sync-v24.js?v=218','semantic-ui-v48.js?v=252',
-  'sync-state-sanitizer-v22.js?v=252','app.js?v=253']){
+  'sync-state-sanitizer-v22.js?v=256','app.js?v=253']){
   const owner = path.startsWith('sync-v24')?loader:path.startsWith('semantic-ui')?sanitizer:html;
   assert(owner.includes(path), `Loader does not request ${path}`);
   assert(sw.includes(path), `Service worker does not cache ${path}`);

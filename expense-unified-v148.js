@@ -26,7 +26,7 @@ function masterNature(master){
 function referenceFor(st,viewMonth,seasonal){
  const result=[],keys=new Set(),mm=String(viewMonth||'').slice(5,7);
  for(const x of st?.masters?.fixedExpenses||[]){
-   if(x?.active===false||x?.forecastEnabled===false)continue;
+   if(x?.active===false||x?.forecastEnabled===false||String(x.economic_type||'').toUpperCase()==='INCOME')continue;
    const name=String(x.name||'').trim(),amount=Math.abs(n(x.amount));
    if(!name||!amount||isFamilyAllocation(name)||isIdecoText(name)||/NISA|証券|投資|積立/.test(name))continue;
    if(String(x.expense_scope||'').toUpperCase()==='DEBT'||String(x.economic_type||'').toUpperCase()==='DEBT_PRINCIPAL')continue;
@@ -75,7 +75,7 @@ function budgetReference(st,viewMonth){
  let living=0,ideco=0,investment=0;
  const ids=new Set();
  for(const x of st?.masters?.fixedExpenses||[]){
-   if(x.active===false||x.forecastEnabled===false)continue;
+   if(x.active===false||x.forecastEnabled===false||String(x.economic_type||'').toUpperCase()==='INCOME')continue;
    const name=String(x.name||''),monthNo=String(viewMonth||'').slice(5,7);
    const amount=Math.abs(n(x.amount)),mode=String(x.cadence||'MONTHLY').toUpperCase();
    if(!amount||!name||!['MONTHLY','SEMI_FIXED'].includes(mode))continue;

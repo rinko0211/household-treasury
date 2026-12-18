@@ -64,10 +64,12 @@
   function manualOverride(st,card,ym){const o=overrideRecord(st,card,ym);return inactiveOverride(o)?null:o}
   function meaningfulActual(st,card,ym){return (st.cardSettlements||[]).find(s=>cardMatches(st,s.card,card)&&String(s.due_date||'').slice(0,7)===ym&&Number.isFinite(Number(s.amount))&&Math.abs(Number(s.amount))>0)||null}
   function purchaseAmount(p){const v=p?.payment_amount;return v!==null&&v!==''&&Number.isFinite(Number(v))?Math.abs(Number(v)):Math.abs(Number(p?.original_amount)||0)}
-  function masterDay(m){for(const v of [m?.dueDay,m?.paymentDay,m?.day]){const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=31)return n}return 1}
+  function masterDay(m){if(String(m?.cadence||'').toUpperCase()==='ONCE'&&/^\d{4}-\d{2}-\d{2}$/.test(String(m.plannedDate||'')))return Number(m.plannedDate.slice(8,10));for(const v of [m?.dueDay,m?.paymentDay,m?.day]){const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=31)return n}return 1}
   // An ordinary unposted card-routed fixed cost is NOT an additional card
   // liability. Preserve only explicitly budgeted annual SPECIAL purchases.
   function scheduledSpecial(m,ym){
+    if(String(m.economic_type||'').toUpperCase()==='INCOME')return false;
+    if(String(m.cadence||'').toUpperCase()==='ONCE')return /^\d{4}-\d{2}-\d{2}$/.test(String(m.plannedDate||''));
     if(String(m.cadence||'MONTHLY').toUpperCase()!=='ANNUAL')return false;
     const scope=String(m.expense_scope||m.spending_class||m.ordinary_or_special||'').toUpperCase();
     if(scope!=='SPECIAL')return false;
@@ -83,6 +85,7 @@
   }
   function masterOccurs(m,ym){
     const cad=String(m?.cadence||'MONTHLY').toUpperCase(),month=Number(String(ym).slice(5,7));
+    if(cad==='ONCE')return String(m.plannedDate||'').slice(0,7)===ym;
     if(cad==='MONTHLY')return true;
     if(cad==='SEMI_FIXED')return (m.activeMonths||m.months||[]).map(Number).includes(month);
     if(cad==='ANNUAL'){if(Number(m.lastPaidYear)>=Number(String(ym).slice(0,4)))return false;return Number(m.dueMonth||m.paymentMonth||m.annualMonth||m.month)===month}
@@ -91,6 +94,7 @@
   function linkedToMaster(p,m){
     if(String(p?.fixed_expense_master_id||'')&&String(p.fixed_expense_master_id)===String(m?.id||''))return true;
     const a=norm(p?.merchant_raw||p?.merchant_normalized||''),b=norm(m?.name||'');
+    if(String(m?.cadence||'').toUpperCase()==='ONCE')return !!a&&a===b&&purchaseAmount(p)===Math.abs(Number(m.amount)||0)&&String(p.purchase_date||'')===String(m.plannedDate||'');
     if(a&&b&&(a===b||a.includes(b)||b.includes(a)))return true;
     // Retailer names differ from appliance descriptions. Only match an
     // unlinked posted purchase by close amount, spending category and timing.
@@ -105,7 +109,7 @@
   function rangeFor(days,fromDate){const from=/^\d{4}-\d{2}-\d{2}$/.test(String(fromDate||''))?String(fromDate):isoDate(new Date()),d=new Date(`${from}T12:00:00`);d.setDate(d.getDate()+Math.max(0,Number(days)||0));return{from,to:isoDate(d)}}
 
   function scheduledForCard(st,card,range){
-    const byYm=new Map(),firstYm=addMonths(range.from.slice(0,7),-1),lastYm=range.to.slice(0,7);
+    const byYm=new Map(),firstYm=addMonths(range.from.slice(0,7),-2),lastYm=range.to.slice(0,7);
     for(const m of st.masters?.fixedExpenses||[]){
       if(m.active===false||m.forecastEnabled===false||routeOf(m)!=='CARD'||!m.paymentCard||!cardMatches(st,m.paymentCard,card.name))continue;
       for(let ym=firstYm;ym<=lastYm;ym=addMonths(ym,1)){

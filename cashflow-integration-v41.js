@@ -75,12 +75,19 @@
         (st.masters?.cards||[]).some(c=>c.active!==false&&
           (window.householdCardCycleV81?.sameCard?.(c.name,item.paymentCard)||
            norm(c.name)===norm(item.paymentCard))))continue;
-      const cadence=String(item.cadence||'MONTHLY').toUpperCase(),amount=Math.abs(Number(item.amount)||0);if(!amount)continue;const scope=scopeOf(item),day=dueDayOf(st,item);
-      if(cadence==='MONTHLY'||cadence==='SEMI_FIXED'){
+      const cadence=String(item.cadence||'MONTHLY').toUpperCase(),amount=Math.abs(Number(item.amount)||0);if(!amount)continue;const income=String(item.economic_type||'').toUpperCase()==='INCOME',scope=income?'INCOME':scopeOf(item),day=dueDayOf(st,item),signed=income?amount:-amount;
+      if(['ONCE','BIMONTHLY'].includes(cadence)){
+        const first=String(item.plannedDate||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(first))continue;
+        for(let d=new Date(fromD.getFullYear(),fromD.getMonth(),1);d<=toD;d.setMonth(d.getMonth()+1)){
+          const ym=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,diff=monthDiff(first.slice(0,7),ym);if(diff<0||(cadence==='ONCE'?diff!==0:diff%2!==0))continue;
+          const date=dateFor(d.getFullYear(),d.getMonth()+1,Number(first.slice(8,10)));if(date<from||date>to)continue;
+          out.push({id:`master:${item.id}:${ym}`,date,name:item.name||'予定',amount:signed,type:income?'MASTER_INCOME':'MASTER_FIXED',expense_scope:scope,ordinary_or_special:scope,economic_type:income?'INCOME':item.economic_type,generated:true,source:'master_fixed',master_id:item.id});addedMasterIds.add(String(item.id));
+        }
+      }else if(cadence==='MONTHLY'||cadence==='SEMI_FIXED'){
         const activeMonths=cadence==='SEMI_FIXED'?semiMonths(item):null;if(cadence==='SEMI_FIXED'&&!activeMonths.length)continue;
         for(let d=new Date(fromD.getFullYear(),fromD.getMonth(),1);d<=toD;d.setMonth(d.getMonth()+1)){
           const y=d.getFullYear(),m=d.getMonth()+1;if(activeMonths&&!activeMonths.includes(m))continue;const date=dateFor(y,m,day||1);if(date<from||date>to)continue;
-          out.push({id:`master:${item.id}:${y}-${String(m).padStart(2,'0')}`,date,name:item.name||'固定費',amount:-amount,type:'MASTER_FIXED',expense_scope:scope,ordinary_or_special:scope,generated:true,source:'master_fixed',master_id:item.id,estimated_date:!day});addedMasterIds.add(String(item.id));
+          out.push({id:`master:${item.id}:${y}-${String(m).padStart(2,'0')}`,date,name:item.name||'固定費',amount:signed,type:income?'MASTER_INCOME':'MASTER_FIXED',economic_type:income?'INCOME':item.economic_type,expense_scope:scope,ordinary_or_special:scope,generated:true,source:'master_fixed',master_id:item.id,estimated_date:!day});addedMasterIds.add(String(item.id));
         }
       }else if(cadence==='ANNUAL'){
         const target=annualTarget(item,ymNow());if(!target)continue;let date=dateFor(target.year,target.month,day||1);if(date<from&&target.ym===from.slice(0,7))date=from;

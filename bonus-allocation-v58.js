@@ -187,7 +187,8 @@
     for(const [ym,actualAmount] of actual){
       if(ym<cycleStartYm||ym>targetYm||actualAmount<=0)continue;
       const month=Number(ym.slice(5,7)),allocs=[];
-      for(const m of st.masters?.fixedExpenses||[]){
+      for(const original of st.masters?.fixedExpenses||[]){
+        const m=String(original.id||'')===id?{...original,...item}:original;
         if(m.active===false||String(m.cadence||'').toUpperCase()!=='ANNUAL')continue;
         let amount=0;for(const b of Array.isArray(m.bonusAllocations)?m.bonusAllocations:[])if(Number(b.month)===month&&Number(b.amount)>0)amount+=Number(b.amount);
         if(amount>0)allocs.push({id:String(m.id||''),amount});

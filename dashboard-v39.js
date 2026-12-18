@@ -10,7 +10,7 @@
   let timer=null,observers=[];
 
   function lastDayThisMonth(){const d=new Date();return iso(new Date(d.getFullYear(),d.getMonth()+1,0))}
-  function totalNet(st){const a=st.assets||{};return Number(a.bank||0)+Number(a.investment||0)+Number(a.ideco||0)+Number(a.other||0)-Number(a.liabilities||0)}
+  function totalNet(st){const a=st.assets||{};return Number(a.bank||0)+Number(a.investment||0)+Number(a.ideco||0)+Number(a.other||0)-(window.householdLiabilityTotalV246?.(st)??Number(a.liabilities||0))}
   function scopeOf(obj){const s=String(obj?.expense_scope||obj?.ordinary_or_special||'').toUpperCase();if(s==='ORDINARY')return'NORMAL';return['NORMAL','SPECIAL','INVESTMENT','DEBT','TRANSFER'].includes(s)?s:'NORMAL'}
   function monthTotalsFallback(st){
     const m=todayIso().slice(0,7),out={ordinary:0,special:0,investment:0,debt:0,transfer:0};

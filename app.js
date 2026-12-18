@@ -73,7 +73,9 @@ function forecast(days=90){
   return{rows,low,lowDate,safeToSpend:Math.max(0,low-safety-reserved),endBalance:bal};
 }
 function forecastUntil(date){const days=Math.max(0,Math.ceil((new Date(date)-new Date(today()))/86400000));return forecast(days)}
-function net(){const a=state.assets;return (a.bank||0)+(a.investment||0)+(a.ideco||0)+(a.other||0)-(a.liabilities||0)}
+function treasuryLiabilityTotal(st){const list=st?.masters?.liabilities;if(!Array.isArray(list))return Math.max(0,Number(st?.assets?.liabilities)||0);return list.filter(x=>x.active!==false).reduce((sum,x)=>{for(const v of [x.balance,x.referenceBalance,x.reference_balance])if(v!==null&&v!==''&&Number.isFinite(Number(v)))return sum+Math.max(0,Number(v));return sum},0)}
+window.householdLiabilityTotalV246=treasuryLiabilityTotal;
+function net(){const a=state.assets;return (a.bank||0)+(a.investment||0)+(a.ideco||0)+(a.other||0)-treasuryLiabilityTotal(state)}
 function monthEconomicTotals(){
   const m=ym(new Date());let ordinary=0,special=0,investment=0,debt=0;
   for(const p of state.purchaseEvents.filter(x=>String(x.purchase_date||'').startsWith(m)&&
@@ -149,7 +151,7 @@ function render(){
   $('kpiNet').textContent=yen(net());updateBankBalanceKpiV237(state.settings.cash,f90.planningStartBalanceV102,state.settings.cashAsOf||state.bankBalanceAsOf);$('kpiLow').textContent=yen(f90.low);$('kpiLowDate').textContent=f90.lowDate;$('kpiInvest').textContent=yen(f90.safeToSpend);$('kpiInvest').className=f90.safeToSpend>100000?'good':f90.safeToSpend>0?'warn':'bad';
   $('safety').innerHTML=f90.low>=state.settings.reserve?`90日最低残高は安全資金を <b>${yen(f90.low-state.settings.reserve)}</b> 上回ります。`:`安全資金を <b>${yen(state.settings.reserve-f90.low)}</b> 下回る見込みです。`;
   $('nextEvents').innerHTML=f90.rows.slice(0,8).map(e=>`<div class="row"><div>${esc(e.name)}<div class="tiny">${e.date} · ${esc(e.type||'')}</div></div><div class="amt ${e.amount<0?'bad':'good'}">${e.amount>0?'+':''}${yen(e.amount)}</div></div>`).join('')||'<div class="muted">予定なし</div>';
-  const a=state.assets;$('assets').innerHTML=[['預金/流動',a.bank],['投資',a.investment],['iDeCo',a.ideco],['その他',a.other],['負債',-a.liabilities],['リボ残高',-a.revolvingBalance]].map(x=>`<div class="row"><span>${x[0]}</span><span class="amt">${yen(x[1])}</span></div>`).join('');
+  const a=state.assets;$('assets').innerHTML=[['預金/流動',a.bank],['投資',a.investment],['iDeCo',a.ideco],['その他',a.other],['負債',-treasuryLiabilityTotal(state)],['リボ残高',-a.revolvingBalance]].map(x=>`<div class="row"><span>${x[0]}</span><span class="amt">${yen(x[1])}</span></div>`).join('');
   // Hidden Cash Flow and Wealth tables are not rebuilt on Dashboard.
   if($('cash'))$('cash').value=state.settings.cash;if($('reserve'))$('reserve').value=state.settings.reserve;if($('salary'))$('salary').value=state.settings.salary;if($('salaryDay'))$('salaryDay').value=state.settings.salaryDay;
   if($('kpiMonthEnd'))$('kpiMonthEnd').textContent=yen(monthEnd.endBalance);if($('kpiNextSalaryLow'))$('kpiNextSalaryLow').textContent=yen(salaryF.low);if($('kpiNextSalaryDate'))$('kpiNextSalaryDate').textContent=`最低日 ${salaryF.lowDate}`;if($('kpiOrdinary'))$('kpiOrdinary').textContent=yen(tot.ordinary);if($('kpiSpecialInv'))$('kpiSpecialInv').textContent=`${yen(tot.special)} / ${yen(tot.investment)}`;
@@ -162,7 +164,7 @@ window.editRule=i=>{const r=state.rules[i],name=prompt('名称',r.name);if(!name
 $('addEvent').onclick=()=>{const date=prompt('日付 YYYY-MM-DD',today());if(!date)return;const name=prompt('内容','臨時支出');if(!name)return;const amount=+prompt('金額（支出はマイナス）','-10000');if(!Number.isFinite(amount))return;state.events.push({id:crypto.randomUUID(),date,name,amount,type:'OTHER_SPECIAL',ordinary_or_special:'SPECIAL'});save();render()};
 $('addRule').onclick=()=>{const name=prompt('名称','固定費');if(!name)return;const day=+prompt('毎月何日','27'),amount=+prompt('金額（支出はマイナス）','-10000');if(!Number.isFinite(day)||!Number.isFinite(amount))return;state.rules.push({id:crypto.randomUUID(),name,day,amount,type:'OTHER_FIXED',ordinary_or_special:'ORDINARY',enabled:true});save();render()};
 $('saveSettings').onclick=()=>{state.settings.reserve=+$('reserve')?.value||0;state.settings.salary=+$('salary')?.value||0;state.settings.salaryDay=Number(state.settings.salaryDay)||18;let r=state.rules.find(x=>x.id==='salary');if(state.settings.salary){if(!r){r={id:'salary',name:'給与',type:'INCOME_SALARY',ordinary_or_special:'ORDINARY',enabled:true};state.rules.push(r)}r.day=state.settings.salaryDay;r.amount=Math.abs(state.settings.salary)}save();render()};
-$('snapshot').onclick=()=>{const month=ym(new Date()),a=state.assets,s={month,bank:a.bank||state.settings.cash,investment:a.investment||0,ideco:a.ideco||0,other:a.other||0,liabilities:a.liabilities||0};state.history=state.history.filter(x=>x.month!==month);state.history.push(s);state.history.sort((a,b)=>a.month.localeCompare(b.month));save();render()};
+$('snapshot').onclick=()=>{const month=ym(new Date()),a=state.assets,s={month,bank:a.bank||state.settings.cash,investment:a.investment||0,ideco:a.ideco||0,other:a.other||0,liabilities:treasuryLiabilityTotal(state)};state.history=state.history.filter(x=>x.month!==month);state.history.push(s);state.history.sort((a,b)=>a.month.localeCompare(b.month));save();render()};
 
 function parseCsv(text,separator=','){
   const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());return lines.map(line=>{let a=[],v='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(q&&line[i+1]==='"'){v+='"';i++}else q=!q}else if(c===separator&&!q){a.push(v);v=''}else v+=c}a.push(v);return a.map(x=>x.trim())});

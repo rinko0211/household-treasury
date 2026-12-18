@@ -11,7 +11,7 @@
   function annualIds(){return new Set((stateNow().masters?.fixedExpenses||[]).filter(x=>x.active!==false&&String(x.cadence||'').toUpperCase()==='ANNUAL').map(x=>String(x.id)))}
   function ensureAnnualCard(){
     const fixed=$('semanticFixedMasterV48'),grid=document.querySelector('#settings .grid');if(!fixed||!grid)return null;
-    const title=fixed.querySelector('.title');if(title)title.childNodes[0].textContent='毎月・準固定費 ';
+    const title=fixed.querySelector('.title');if(title)title.childNodes[0].textContent='毎月・準固定・単発・隔月収入 ';
     const annualAdd=fixed.querySelector('[data-v48-add="ANNUAL"]');if(annualAdd)annualAdd.style.display='none';
     let card=$('annualSpecialV80');if(!card){card=document.createElement('div');card.id='annualSpecialV80';card.className='card full';card.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><div><div class="title">年間特別費・年払い <span class="tag">v80</span></div><div class="tiny">ふるさと納税・税金・保険・車関連など、毎月の固定費とは別に年間単位で管理します。年額・支払月・積立・ボーナス充当はこの枠で確認できます。</div></div><button type="button" class="btn secondary" data-v80-add-annual>＋年間支出</button></div><div id="annualSpecialRowsV80" style="margin-top:10px"></div>`;fixed.after(card);card.addEventListener('click',annualClick);card.addEventListener('change',annualChange)}
     return card;
@@ -36,7 +36,7 @@
   }
   function annualChange(e){
     const box=e.target.closest?.('[data-v48-fixed]');if(!box)return;
-    if(!e.target.matches('[data-f-cat],[data-f-econ],[data-f-route]'))return;
+    if(!e.target.matches('[data-f-cat],[data-f-econ],[data-f-route],[data-f-cad]'))return;
     const host=$('semanticFixedRowsV48'),annualHost=$('annualSpecialRowsV80');if(!host||!annualHost)return;
     e.stopPropagation();host.appendChild(box);e.target.dispatchEvent(new Event('change',{bubbles:true}));annualHost.appendChild(box);
   }

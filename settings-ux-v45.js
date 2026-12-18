@@ -139,14 +139,14 @@
   }
 
   function boot(){
-    repairSalaryArtifacts();overrideSettingsSave();ensureSyncPage();
+    ensureSyncPage();overrideSettingsSave();setTimeout(repairSalaryArtifacts,0);
     setTimeout(()=>{observeFixedRows();compactFixedRows()},0);
     document.addEventListener('click',e=>{
       if(e.target.closest?.('[data-page="settings"]'))setTimeout(()=>{repairSalaryArtifacts();overrideSettingsSave();compactFixedRows()},0);
       if(e.target.closest?.('[data-page="sync"]'))setTimeout(ensureSyncPage,0);
     });
     window.addEventListener('focus',()=>{repairSalaryArtifacts();ensureSyncPage();scheduleCompact()});
-    const main=document.querySelector('main.app');if(main){const o=new MutationObserver(()=>{ensureSyncPage();overrideSettingsSave();if($('v43FixedRows')){observeFixedRows();scheduleCompact()}});o.observe(main,{childList:true,subtree:true})}
+    const settings=$('settings');if(settings){const o=new MutationObserver(()=>{overrideSettingsSave();if($('v43FixedRows')){observeFixedRows();scheduleCompact()}});o.observe(settings,{childList:true,subtree:true})}
     window.renderSettingsUxV45=()=>{repairSalaryArtifacts();ensureSyncPage();compactFixedRows()};
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else setTimeout(boot,0);

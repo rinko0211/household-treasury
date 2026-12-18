@@ -159,9 +159,9 @@
     let changed=false;const name=String(m.name||'');changed=setIfDiff(m,'template_kind','SCHEDULE')||changed;
     let economic=String(m.economic_type||'').toUpperCase();
     if(!VALID_ECONOMIC.has(economic)||economic==='UNKNOWN')economic=economicFromLegacy(m,{kind:'SCHEDULE',amount:-Math.abs(Number(m.amount)||0)});
-    if(economic==='INCOME')economic='EXPENSE';
+    // Explicit income templates remain income; legacy unsigned outflows are inferred below.
     changed=setIfDiff(m,'economic_type',economic)||changed;
-    const cadence=String(m.cadence||'MONTHLY').toUpperCase(),defaultSpend=cadence==='ANNUAL'?'SPECIAL':'NORMAL';
+    const cadence=String(m.cadence||'MONTHLY').toUpperCase(),defaultSpend=['ANNUAL','ONCE'].includes(cadence)?'SPECIAL':'NORMAL';
     changed=cleanLegacyScope(m,economic,economic==='EXPENSE'?(canonicalSpending(m,defaultSpend)||defaultSpend):null)||changed;
     if(economic==='EXPENSE'){
       const category=inferCategory(name,m.category),sub=inferSubcategory(category,name,m.subcategory);

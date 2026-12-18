@@ -206,8 +206,6 @@
   }
 
   function salaryOccurrences(st,fromExclusive,toExclusive) {
-    const salary=Math.max(0,Number(st.settings?.salary)||0);
-    if(!salary)return[];
     const day=Math.min(31,Math.max(1,Number(st.settings?.salaryDay)||18));
     // Shift a Saturday/Sunday payday to the preceding Friday.
     // Bank statements, not scheduled income, remain authoritative.
@@ -216,8 +214,8 @@
       return weekday===0?addDaysDate(nominal,-2):weekday===6?addDaysDate(nominal,-1):nominal;
     };
     return monthsBetween(fromExclusive,toExclusive).map(ym=>({
-      id:`salary:${ym}`,date:businessPayDate(ym),name:'給与',amount:salary,type:'SALARY',source:'settings_salary'
-    })).filter(x=>inElapsedRange(x.date,fromExclusive,toExclusive)).map(x=>compact(x,'BACKFILL_SALARY'));
+      id:`salary:${ym}`,date:businessPayDate(ym),name:'給与',amount:window.householdSalaryCanonicalV135?.salaryForMonth?.(st,ym)??Math.max(0,Number(st.settings?.salary)||0),type:'SALARY',source:'settings_salary'
+    })).filter(x=>x.amount>0).filter(x=>inElapsedRange(x.date,fromExclusive,toExclusive)).map(x=>compact(x,'BACKFILL_SALARY'));
   }
 
   function routeOf(m){return String(m?.paymentRoute||m?.payment_route||'DIRECT').toUpperCase();}

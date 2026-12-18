@@ -27,7 +27,7 @@ function difference(before,after){
  const added=[];
  for(const [k,item] of after){
   const previous=before.get(k);
-  if(!previous||previous.signature!==item.signature)added.push({kind:item.kind,id:item.id});
+  if(!previous)added.push({kind:item.kind,id:item.id});
  }
  return added;
 }

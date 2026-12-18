@@ -194,19 +194,9 @@ function presentation(st,usage,cycle=usage.basis){
      provisional:false,needsReview:false
    });
  }
- if(st.settings?.wifeReferenceOnlyV248===true){
-   for(const item of items)if(item.owner==='wife'&&item.amount){item.referenceAmount=item.amount;item.amount=0;item.source='妻の個人費・参考';}
-   items.push({kind:'personal',identity:'wife-master:'+usage.start,date:usage.start,amount:s.wifeBudget,label:'妻の個人費（マスター）',owner:'wife',source:'月額自動計上',personalCategoryLabel:'妻（個人費）',spendingClass:'NORMAL'});
- }
  return {items,matched,matchedOrdinary,matchedConsumption,allocated,
    amount:items.reduce((sum,r)=>sum+r.amount,0),summary:s};
 }
-function mountWifeOption(){
- const anchor=document.getElementById('saveSettings');if(!anchor||document.getElementById('wifeReferenceOnlyV248'))return;
- const label=document.createElement('label');label.className='field';const input=document.createElement('input');input.type='checkbox';input.id='wifeReferenceOnlyV248';input.checked=window.getTreasuryState?.()?.settings?.wifeReferenceOnlyV248===true;label.append(input,document.createTextNode(' 妻の個人費明細を参考扱いにし、月額マスターのみ計上'));anchor.before(label);
- input.addEventListener('change',()=>{const st=structuredClone(window.getTreasuryState());st.settings=st.settings||{};st.settings.wifeReferenceOnlyV248=input.checked;window.treasuryRecoverySnapshot?.('妻個人費設定変更前');window.replaceTreasuryState(st);window.cloudSyncOnLocalSave?.();window.householdExpenseUnifiedV148?.render?.();});
-}
-window.addEventListener?.('treasury:pagechange',e=>{if(e.detail?.page==='settings')mountWifeOption()});
 window.householdPersonalLedgerV186={ensure,recordsFor,summary,presentation,classifiedPersonalSource};
 window.addEventListener?.('householdShareCloudSyncedV160',()=>{
   // An older cloud revision may have replaced local state during startup.

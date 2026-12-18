@@ -162,7 +162,7 @@ function usageBuckets(usage,st,includePersonal=false,precomputedPersonal){
      items:[...(privateSummary?.items||[]).map(x=>({
        ...x,manualDeleteIdentity:window.householdManualExpenseDeleteV192?.locate?.(st,x.identity)?.identity||''
      })),...allocated.map(x=>({
-       ...x,owner:x.personalOwner||'unassigned',...(st.settings?.wifeReferenceOnlyV248===true&&x.personalOwner==='wife'?{referenceAmount:x.amount,amount:0,source:'妻の個人費・参考'}:{})
+       ...x,owner:x.personalOwner||'unassigned'
      }))]}]:[]),
    {id:'ideco',label:'iDeCo（固定拠出・投資）',color:'#987efd',items:usage.byKind.ideco},
    {id:'investment',label:'その他投資',color:'#67b9f4',items:usage.byKind.investment}

@@ -45,8 +45,10 @@
       (r?.components?.purchases||[]).reduce((a,x)=>a+Math.abs(Number(x?.amount)||0),0);
     return posted+scheduledSpecialComponents(r).reduce((a,x)=>a+Math.abs(Number(x?.amount)||0),0);
   }
-  function floorAmount(c,r){
-    return Math.max(baselineOf(c),knownComponents(r));
+  function floorAmount(c,r,base=baselineOf(c)){
+    const planned=scheduledSpecialComponents(r).reduce((a,x)=>a+Math.abs(Number(x?.amount)||0),0);
+    const posted=Math.max(0,Math.min(knownComponents(r)-planned,Number(r.posted_special_total)||0));
+    return Math.max(base,knownComponents(r)-planned-posted)+posted+planned;
   }
 
   function normalizeRows(input){
@@ -60,7 +62,7 @@
       if(!/^\d{4}-\d{2}$/.test(ym)){out.push(r);continue;}
       if(meaningfulActual(st,c.name,ym))continue;
       const override=manualOverride(st,c.name,ym);
-      const amount=override?Math.max(knownComponents(r),Number(override.amount)||0):floorAmount(c,r);
+      const amount=floorAmount(c,r,override?Math.max(0,Number(override.amount)||0):baselineOf(c));
       const special=scheduledSpecialComponents(r);
       r.scheduled_fixed_total=special.reduce((a,x)=>a+Math.abs(Number(x?.amount)||0),0);
       r.planned_special_total=r.scheduled_fixed_total;

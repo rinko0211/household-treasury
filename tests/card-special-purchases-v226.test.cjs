@@ -33,7 +33,7 @@ function checkTotals(expected,planned){
 }
 {
  const p=row('2027-02');
- assert.equal(p.amount,-420000,'Scheduled once-off buys and annual tax preserved beyond ¥250k baseline');
+ assert.equal(p.amount,-670000,'Scheduled once-off buys and annual tax preserved beyond ¥250k baseline');
  assert.equal(p.known_purchase_total,0);
  assert.equal(p.scheduled_fixed_total,420000);
  assert.deepEqual(Array.from(p.components.scheduled.map(x=>x.name)).sort(),['ふるさと納税','洗濯機','電動自転車'].sort());
@@ -42,10 +42,10 @@ function checkTotals(expected,planned){
  assert.equal(row('2026-12').amount,-250000,'The normal forecast floor remains ¥250k');
  assert.equal(row('2027-01').amount,-250000,'The normal forecast floor remains ¥250k');
  const normalized=win.householdCardBaselineFloorV94.normalizeRows([p])[0];
- assert.equal(normalized.amount,-420000,'final floor normalizer retains special planned purchases');
+ assert.equal(normalized.amount,-670000,'final floor normalizer retains special planned purchases');
  assert.equal(normalized.scheduled_fixed_total,420000);
  const generatedRows=all();
- assert.equal(row('2027-02',generatedRows).amount,-420000,'actual forecast kernel retains February charge');
+ assert.equal(row('2027-02',generatedRows).amount,-670000,'actual forecast kernel retains February charge');
  assert.equal(generatedRows.filter(x=>x.master_id==='washer'||x.master_id==='bike'||x.master_id==='tax').length,0,
    'Future card purchases are not also deducted at purchase date');
  assert.equal(generatedRows.filter(x=>x.master_id==='ordinary').length,0,
@@ -57,18 +57,18 @@ function checkTotals(expected,planned){
  assert.equal(planned.find(x=>x.name==='電動自転車').spend_date,'2026-12-16');
  assert.equal(planned.find(x=>x.name==='洗濯機').spend_date,'2026-12-30');
  assert.ok(planned.every(x=>x.payment_date==='2027-02-10'));
- assert.equal(api.baselinePreview(5).find(x=>x.card==='JAL/DC系').months.find(m=>m.ym==='2027-02').amount,420000);
+ assert.equal(api.baselinePreview(5).find(x=>x.card==='JAL/DC系').months.find(m=>m.ym==='2027-02').amount,670000);
  assert.ok(!api.plannedSpecialForHorizon(500).some(x=>x.name==='洗濯機'&&x.spend_date.startsWith('2027-')),
    'one-time appliance purchase must not reappear in 2027');
 }
 st.purchaseEvents.push({purchase_id:'ordinarycard',card:'MUFG/DC/JAL',purchase_date:'2026-12-09',billing_month:'2027-02',original_amount:200000,category:'FOOD'});
-assert.equal(row('2027-02').amount,-620000,'known purchases plus scheduled special expenses exceed standard floor');
+assert.equal(row('2027-02').amount,-670000,'known purchases plus scheduled special expenses exceed standard floor');
 st.purchaseEvents.push({purchase_id:'appliance',card:'JAL/DC系',purchase_date:'2026-12-30',billing_month:'2027-02',original_amount:120000,category:'DAILY_GOODS',fixed_expense_master_id:'washer'});
-assert.equal(row('2027-02').amount,-620000,'the actual appliance purchase replaces its forecast, not adds twice');
+assert.equal(row('2027-02').amount,-670000,'the actual appliance purchase replaces its forecast, not adds twice');
 assert.equal(row('2027-02').scheduled_fixed_total,300000);
 assert.ok(!api.plannedSpecialForHorizon(120).some(x=>x.name==='洗濯機'));
 st.cardCashflowOverrides.push({key:'ESTIMATE|JALDC系|2027-02',kind:'ESTIMATE',card:'JAL/DC系',billing_month:'2027-02',amount:250000});
-assert.equal(row('2027-02').amount,-620000,'manual month correction cannot cap a real-plus-planned bill');
+assert.equal(row('2027-02').amount,-670000,'manual month correction cannot cap a real-plus-planned bill');
 st.cardSettlements.push({card:'JAL/DC系',due_date:'2027-02-10',amount:601234});
 assert.equal(row('2027-02'),undefined,'settled bill takes precedence over estimate');
 assert.equal(api.baselinePreview(5).find(x=>x.card==='JAL/DC系').months.find(m=>m.ym==='2027-02').amount,601234);

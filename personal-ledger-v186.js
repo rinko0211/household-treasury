@@ -82,7 +82,8 @@ function recordsFor(st,p,cycle){
 }
 function summary(st,p,cycle){
  const b=st.personalExpenseBudgets||{};
- const wifeBudget=Math.max(0,Number(b.wife??40000)||0);
+ const master=(st.masters?.fixedExpenses||[]).find(m=>m.active!==false&&String(m.cadence||'MONTHLY')==='MONTHLY'&&/妻.*(個人費|小遣い)/.test(String(m.name||'')));
+ const wifeBudget=Math.max(0,Number(master?.amount??b.wife??40000)||0);
  const selfBudget=Math.max(0,Number(b.self??20000)||0);
  const rows=recordsFor(st,p,cycle);
  const spent=owner=>rows.filter(r=>r.owner===owner).reduce((s,r)=>s+value(r),0);

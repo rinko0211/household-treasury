@@ -420,6 +420,25 @@ function preparePlanningPatchV242(current,patch){
      m.planningNoteV242=String(x.note||'').slice(0,300);
    }
  }
+ for(const x of patch.incomeMasters||[]){
+   const date=String(x.plannedDate||''),d=new Date(date+'T00:00:00Z');
+   if(!/^patch:[a-z0-9:-]{1,100}$/.test(x.id)||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==date||
+      !money(x.amount)||x.amount<=0||x.cadence!=='BIMONTHLY'||
+      typeof x.name!=='string'||!x.name.trim()||x.name.length>100)
+     throw Error('隔月収入マスターの更新値が不正です');
+   next.masters=next.masters||{};
+   next.masters.fixedExpenses=Array.isArray(next.masters.fixedExpenses)?next.masters.fixedExpenses:[];
+   const existing=next.masters.fixedExpenses.find(m=>m.id===x.id||
+     (m.active!==false&&String(m.name||'').trim()===x.name.trim()&&m.cadence==='BIMONTHLY'));
+   if(existing){skipped.push(x.name+'：既存予定を維持');continue}
+   next.masters.fixedExpenses.push({id:x.id,name:x.name.trim(),amount:x.amount,cadence:'BIMONTHLY',
+     plannedDate:date,dueDay:Number(date.slice(8,10)),active:true,template_kind:'SCHEDULE',
+     economic_type:'INCOME',spending_class:null,expense_scope:'INCOME',ordinary_or_special:'INCOME',
+     category:null,subcategory:null,paymentRoute:'DIRECT',payment_route:'DIRECT',forecastEnabled:true,
+     createdAt:new Date().toISOString(),source:'planning-patch-v242'});
+   changed.push(x.name+'：'+date+'から2か月ごと / '+x.amount+'円（予定）');
+ }
  next.events=next.events||[];
  for(const e of patch.events||[]){
    if(!/^patch:[a-z0-9:-]{1,100}$/.test(e.id)||!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!money(e.amount)||!e.amount||!['INCOME_OTHER','OTHER_SPECIAL'].includes(e.type)||typeof e.name!=='string'||!e.name.trim())throw Error('予定の更新値が不正です');

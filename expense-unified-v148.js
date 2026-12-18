@@ -134,7 +134,14 @@ function rowDetails(row,st){
    personalExpense:isPersonal,personalOwner:['wife','self'].includes(owner)?owner:'',
    manualDeleteIdentity:deletable?.identity||''};
 }
-function monthlySurplus(income,buckets){const investment=buckets.filter(g=>['ideco','investment'].includes(g.id)).reduce((a,g)=>a+n(g.amount),0),total=buckets.reduce((a,g)=>a+n(g.amount),0),expense=total-investment;return{expense,investment,nominal:income-total,real:income-expense}}
+function monthlySurplus(income,buckets){
+ const spending=buckets.filter(g=>!['ideco','investment'].includes(g.id));
+ const investment=buckets.filter(g=>['ideco','investment'].includes(g.id)).reduce((a,g)=>a+n(g.amount),0);
+ const ordinary=scopedBuckets(spending,false).reduce((a,g)=>a+n(g.amount),0);
+ const special=scopedBuckets(spending,true).reduce((a,g)=>a+n(g.amount),0);
+ const expense=spending.reduce((a,g)=>a+n(g.amount),0);
+ return{expense,ordinary,special,investment,nominal:income-expense-investment,real:income-expense};
+}
 function usageBuckets(usage,st,includePersonal=false,precomputedPersonal){
  const privateSummary=precomputedPersonal===undefined?
    window.householdPersonalLedgerV186?.presentation?.(st,usage):precomputedPersonal;
@@ -433,7 +440,7 @@ function render(){
  const visibleFlags=economic?usage.flags.filter(visibleRow):[];
  const difference=income-total,ratio=income>0?(economic&&!specialView?scopedBuckets(all,false).reduce((v,g)=>v+g.amount,0):total)*100/income:null;
  const ordinaryBuckets=economic&&!specialView?scopedBuckets(all,false):all;
- const surplus=monthlySurplus(income,ordinaryBuckets);
+ const surplus=monthlySurplus(income,all);
  // When income has not been imported for the current cycle, keep the
  // category composition bar useful by using total spending as its basis.
  const chartBaseline=economic&&income<=0?ordinaryBuckets.reduce((v,g)=>v+g.amount,0):income;
@@ -465,13 +472,14 @@ function render(){
  html+='<div class="hub-card">'+
  '<div class="hub-overview">'+
  (economic&&!specialView?[
- ['通常支出合計（ローン返済含む）',surplus.expense],['特別費（通常収支対象外）',scopedBuckets(all,true).reduce((v,g)=>v+g.amount,0)],['投資合計',surplus.investment],['名目余剰（投資後）',surplus.nominal],['実質収支（投資含む）',surplus.real]
- ].map(([label,value])=>'<div class="hub-totals"><span>'+label+'</span><b>'+yen(value)+'</b></div>').join(''): '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
+ ['収入（ボーナス除く）',income],['支出全体',surplus.expense],['投資額',surplus.investment],['名目収支',surplus.nominal],['実質収支',surplus.real]
+ ].map(([label,value],index)=>'<div class="hub-totals"><span>'+label+'</span><b>'+yen(value)+'</b>'+
+ (index===1?'<small class="hub-breakdown">内訳：通常 '+yen(surplus.ordinary)+' ／ 特別 '+yen(surplus.special)+'</small>':'')+'</div>').join(''): '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
  '<div class="hub-totals hub-balance"><span>'+(economic?(specialView?'ボーナス残額':'通常収支'):'確認済み入金との差（口座移動を含む）')+'</span>'+
  '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>')+
  '</div>'+
  '<div class="hub-muted">'+(economic?'実際に購入・使用した金額と、消費ではないローン・投資拠出を分離':'銀行口座から実際に出金された金額。消費・生活費の統計ではありません')+'</div>'+
- '<div class="hub-totals"><span>'+(economic?(specialView?'賞与入金（銀行実績）':'通常収入（賞与を除く）'):'確認済み収入')+'</span><b>'+yen(income)+'</b></div>'+
+ (economic&&!specialView?'':'<div class="hub-totals"><span>'+(economic?'賞与入金（銀行実績）':'確認済み収入')+'</span><b>'+yen(income)+'</b></div>')+
  (specialView?'<p class="hub-muted">指定した賞与とボーナス区分の実績のみ。通常の特別費は含めません。11・12月は冬を既定とし、明細編集で春を選択できます。使途予約とは別です。</p>':'')+
  '<div class="hub-tablehead"><span>'+ (economic?'消費・資金用途':'銀行引落・資金移動') +'</span><span>金額</span></div>';
  if(economic&&!specialView)html+='<div class="hub-totals"><span>通常の消費・生活費（ローンを除く）</span><b>'+yen(ordinary)+'</b></div>';
@@ -480,7 +488,7 @@ function render(){
  for(const b of all){
    const expanded=openBucket===b.id;
    html+='<div class="hub-budget-group"><button type="button" class="hub-line" data-hub-bucket="'+esc(b.id)+'" aria-expanded="'+expanded+'">'+
-     '<span class="hub-rowtitle"><i class="hub-dot" style="background:'+b.color+'"></i>'+esc(economic&&!specialView&&b.id==='special'?b.label+'（通常収支対象外）':b.label)+'</span>'+
+     '<span class="hub-rowtitle"><i class="hub-dot" style="background:'+b.color+'"></i>'+esc(b.label)+'</span>'+
      '<span class="hub-amt">'+yen(b.amount)+
      '<span aria-hidden="true" class="hub-chevron">'+(expanded?'⌄':'›')+'</span></span></button>'+
      budgetProgressHtml(b)+'</div>';

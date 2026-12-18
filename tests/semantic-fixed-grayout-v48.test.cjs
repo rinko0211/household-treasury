@@ -33,3 +33,10 @@ const review = context.reviewHtml({kind:'cash',id:'income',o:{economic_type:'INC
 for (const attr of ['spend','cat','sub'])
   assert.match(review, new RegExp(`<select data-v48-${attr} disabled>`));
 console.log('PASS income review grays out expense-only fields');
+assert.match(review, /data-v48-review-save>明細を保存/);
+assert.match(review, /type="checkbox" data-v48-review-remember/);
+assert.equal((review.match(/data-v48-review-save>/g)||[]).length, 1);
+assert.doesNotMatch(review, /保存して記憶/);
+assert.match(source, /data-v108-tx-save>明細を保存/);
+assert.doesNotMatch(source, /data-v108-tx-next>/);
+console.log('PASS editors expose one save action and optional rule checkbox');

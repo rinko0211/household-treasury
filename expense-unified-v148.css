@@ -38,6 +38,8 @@
   #expenseHubV148 .hub-budget-fill{transition:none}
 }
 #expenseHubV148 .hub-totals{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #3a4755;padding:13px 4px;font-weight:750}
+#expenseHubV148 .hub-overview .hub-totals{flex-wrap:wrap}
+#expenseHubV148 .hub-breakdown{flex-basis:100%;color:#b9cad4;font-size:12px;font-weight:500;text-align:right}
 #expenseHubV148 .hub-big{font-size:24px;font-weight:850}
 #expenseHubV148 .hub-progress{background:#c8d4e1;display:flex;height:14px;border-radius:22px;overflow:hidden;margin:11px 0 9px}
 #expenseHubV148 .hub-progress span{display:block;height:100%}

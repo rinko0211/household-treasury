@@ -743,7 +743,8 @@ console.log('PASS '+asserts+' expense unified v148 assertions');
  ok(root.innerHTML.includes('賞与入金（銀行実績）'),'Bonus view has separate income label');
  ok(!root.innerHTML.includes('data-hub-bucket="variable"'),'No daily variable budget in bonus view');
  btn('scope','ordinary');
- ok(root.innerHTML.includes('通常収入（賞与を除く）'),'Ordinary view excludes bonus');
+ ok(root.innerHTML.includes('収入（ボーナス除く）'),'Ordinary overview excludes bonus');
+ ok(root.innerHTML.includes('支出全体')&&root.innerHTML.includes('内訳：通常')&&root.innerHTML.includes('名目収支')&&root.innerHTML.includes('実質収支'),'Monthly overview uses five-card definition');
  ok(root.innerHTML.includes('data-hub-bucket="special"'),'Ordinary view retains non-bonus special bucket');
 }
 
@@ -775,13 +776,16 @@ console.log('PASS '+asserts+' expense unified v148 assertions');
  eq(JSON.stringify(b),before,'No source mutation');
 }
 
-// Ordinary surplus excludes non-bonus special purchases; source rows remain intact.
+// Monthly overview includes ordinary and special costs without treating investment as consumption.
 {
  const buckets=[{id:'fixed',amount:100,items:[{amount:100,spendingClass:'NORMAL'}]},{id:'special',amount:70,items:[{amount:70,spendingClass:'SPECIAL'}]},{id:'ideco',amount:20,items:[{amount:20}]}];
- const result=app.monthlySurplus(200,app.scopedBuckets(buckets,false));
- eq(result.expense,100,'ordinary expense excludes special');
- eq(result.nominal,80,'ordinary nominal surplus');
- eq(result.real,100,'ordinary real surplus');
+ const result=app.monthlySurplus(200,buckets);
+ eq(result.expense,170,'overall expense includes special');
+ eq(result.ordinary,100,'ordinary breakdown');
+ eq(result.special,70,'special breakdown');
+ eq(result.investment,20,'investment separately counted');
+ eq(result.nominal,10,'nominal surplus after investment');
+ eq(result.real,30,'real surplus excludes investment');
  eq(buckets[1].amount,70,'special source preserved');
  const prior={account:'a',date:'2026-10-01',description_raw:'銀行 普通預金',amount:-30,economic_type:'TRANSFER'};
  const current={...prior,date:'2026-10-02',economic_type:'EXPENSE',cashflow_type:'UNKNOWN',semantic_manual_override:true};

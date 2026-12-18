@@ -103,7 +103,7 @@
   injectClassic('./semantic-observer-guard-v71.js?v=185', 'data-household-semantic-observer-guard-v71');
   injectClassic('./cash-card-reclass-v178.js?v=193', 'data-household-cash-card-reclass-v178');
   injectClassic('./card-cash-reclass-v179.js?v=193', 'data-household-card-cash-reclass-v179');
-  injectClassic('./semantic-ui-v48.js?v=248', 'data-household-semantic-ui-v48');
+  injectClassic('./semantic-ui-v48.js?v=252', 'data-household-semantic-ui-v48');
   injectClassic('./semantic-review-stability-v76.js?v=76', 'data-household-semantic-review-stability-v76');
   injectClassic('./card-identity-v51.js?v=51', 'data-household-card-identity-v51');
   injectClassic('./card-forecast-v49.js?v=226', 'data-household-card-forecast-v49');
@@ -141,7 +141,7 @@
   injectClassic('./card-cycle-ui-v81.js?v=97', 'data-household-card-cycle-ui-v81');
   injectClassic('./dashboard-bank-v81.js?v=81', 'data-household-dashboard-bank-v81');
   // v86 augments the existing v75 editor; v94 normalizes the final amount policy.
-  injectClassic('./card-event-consistency-v86.js?v=226', 'data-household-card-event-consistency-v86');
+  injectClassic('./card-event-consistency-v86.js?v=255', 'data-household-card-event-consistency-v86');
   // v82 keeps only the import-review cleanup. Its one-off repayment flow UI is retired by the generic v83 account-transfer model.
   // v99: imported transaction-after/snapshot balances are authoritative; manual balances are fallback seeds only.
   injectClassic('./account-transfer-v83.js?v=105', 'data-household-account-transfer-v83');

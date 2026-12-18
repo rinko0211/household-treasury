@@ -105,7 +105,10 @@
       (row?.components?.scheduled||[]).filter(x=>x.planned_type==='SPECIAL').reduce((n,x)=>n+Math.abs(Number(x.amount)||0),0):
       scheduledTotal(row),baseline=baselineFor(c,meta);
     const usage=purchases+scheduled;
-    const computed=meta.kind==='ESTIMATE'?forecastTotal(c,usage,baseline):usage;
+    // The card master covers ordinary purchases only. Special purchases and
+    // unposted special plans are extra, even when they exceed the master.
+    const postedSpecial=meta.kind==='ESTIMATE'?Math.min(purchases,Math.max(0,Number(row?.posted_special_total)||0)):0;
+    const computed=meta.kind==='ESTIMATE'?forecastTotal(c,purchases-postedSpecial,baseline)+postedSpecial+scheduled:usage;
     if($('v86PurchaseTotal'))$('v86PurchaseTotal').textContent=yen(purchases);
     if($('v86ScheduledTotal'))$('v86ScheduledTotal').textContent=yen(scheduled);
     if($('v86BaselineTotal'))$('v86BaselineTotal').textContent=baseline?yen(baseline):'—';

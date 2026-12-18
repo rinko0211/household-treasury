@@ -86,6 +86,10 @@ function summary(st,p,cycle){
  const wifeBudget=Math.max(0,Number(master?.amount??b.wife??40000)||0);
  const selfBudget=Math.max(0,Number(b.self??20000)||0);
  const rows=recordsFor(st,p,cycle);
+ // Derive the monthly allowance from the active master, without writing a fake transaction.
+ if(master&&wifeBudget>0&&!rows.some(r=>r.owner==='wife'&&/個人費|小遣い|手渡/.test(String(r.description||'')))){
+   rows.push({id:'master-wife-allowance:'+p.start,owner:'wife',amount:wifeBudget,description:'妻の個人費（マスター自動計上）',cycle_start:p.start,cycle_end:p.end,source:'MASTER_AUTO'});
+ }
  const spent=owner=>rows.filter(r=>r.owner===owner).reduce((s,r)=>s+value(r),0);
  return {wifeBudget,selfBudget,wifeSpent:spent('wife'),selfSpent:spent('self'),rows};
 }

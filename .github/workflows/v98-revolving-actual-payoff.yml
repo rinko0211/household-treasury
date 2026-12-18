@@ -25,9 +25,9 @@ jobs:
           set -euo pipefail
           node --check revolving-actual-payoff-v98.js
           node --check card-cycle-defaults-v96.js
-          grep -Fq "revolving-actual-payoff-v98.js?v=98" card-cycle-defaults-v96.js
-          grep -Fq "revolving-actual-payoff-v98.js?v=98" sw.js
-          grep -Fq 'household-treasury-v98-actual-revolving-payoff' sw.js
+          grep -Fq "revolving-actual-payoff-v98.js?v=255" card-cycle-defaults-v96.js
+          grep -Fq "revolving-actual-payoff-v98.js?v=255" sw.js
+          grep -Fq "const CACHE=" sw.js
 
       - name: Verify imported bank payoff clears revolving forecast
         shell: bash

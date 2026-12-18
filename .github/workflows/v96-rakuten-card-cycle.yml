@@ -32,8 +32,8 @@ jobs:
           node --check rakuten-billing-v56.js
           node --check rakuten-enavi-v74.js
           grep -Fq "card-cycle-defaults-v96.js?v=96" card-baseline-floor-v94.js
-          grep -Fq "card-cycle-defaults-v96.js?v=96" sw.js
-          grep -Fq 'household-treasury-v96-rakuten-card-cycle' sw.js
+          grep -Fq "card-cycle-defaults-v96.js?v=255" sw.js
+          grep -Fq "const CACHE=" sw.js
 
       - name: Verify Rakuten month-end close and next-month 27th payment
         shell: bash

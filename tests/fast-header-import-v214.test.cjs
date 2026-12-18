@@ -21,7 +21,7 @@ assert.ok(!app.includes('f90=forecast(90),f=horizon===90?f90:forecast(horizon)')
 // Published HTML and PWA match; PDF binary assets are kept but loaded lazily.
 assert.match(sw,/const PRECACHE=CORE\.filter\(path=>/);
 assert.match(sw,/const CACHE="household-treasury-v232-/);
-assert.ok(html.includes('./app.js?v=244')&&sw.includes('"./app.js?v=244"'));
+assert.ok(html.includes('./app.js?v=246')&&sw.includes('"./app.js?v=246"'));
 const handlers={};
 let requests=0;
 const cache={
@@ -41,7 +41,7 @@ assert.equal(typeof handlers.fetch,'function');
 async function testServiceWorker(){
   let promise;
   handlers.fetch({
-    request:{method:'GET',url:'https://example.com/app.js?v=244',mode:'cors'},
+    request:{method:'GET',url:'https://example.com/app.js?v=246',mode:'cors'},
     respondWith:p=>{promise=p},waitUntil:()=>{},
   });
   assert.equal(await (await promise).text(),'cached-versioned-script');

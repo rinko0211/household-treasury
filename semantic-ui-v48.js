@@ -639,7 +639,13 @@
     ['kpiNet','kpiCash','kpiLow','kpiInvest','nextEvents','safety'].forEach(id=>{const c=$(id)?.closest('.card');if(c)c.style.display='none'});
   }
   function patchCardDetails(){document.querySelectorAll('#cardClaimsRowsV46 .row .tiny').forEach(el=>{if(el.dataset.v48Patched)return;el.dataset.v48Patched='1'})}
-  function renderAll(){prepareTransactionsPage();ensureReview();ensureFixedMaster();ensureCardSettings();renderTransactions();renderReview();renderFixed();renderCardSettings();renderCashflowTable();renderDashboardSemantic();patchCardDetails()}
+  function renderAll(){
+    // Replacing rows mutates the observed app tree. Do not schedule another
+    // full render for mutations produced by this render itself.
+    observer?.disconnect();
+    try{prepareTransactionsPage();ensureReview();ensureFixedMaster();ensureCardSettings();renderTransactions();renderReview();renderFixed();renderCardSettings();renderCashflowTable();renderDashboardSemantic();patchCardDetails()}
+    finally{const main=document.querySelector('main.app');if(observer&&main)observer.observe(main,{childList:true,subtree:true})}
+  }
   function queue(){clearTimeout(timer);timer=setTimeout(renderAll,70)}
   function boot(){renderAll();document.addEventListener('click',e=>{if(e.target.closest?.('[data-page]'))setTimeout(renderAll,0)});document.addEventListener('change',e=>{if(e.target?.id==='forecastHorizon')setTimeout(renderCashflowTable,0)});const main=document.querySelector('main.app');if(main){observer=new MutationObserver(queue);observer.observe(main,{childList:true,subtree:true})}window.addEventListener('focus',queue);window.renderSemanticUiV48=renderAll}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else setTimeout(boot,0);

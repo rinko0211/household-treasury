@@ -431,12 +431,13 @@ function render(){
  const income=economic?(specialView?usage.byKind.income.filter(x=>x.bonusPeriod===bonusSelection).reduce((v,x)=>v+n(x.amount),0):n(usage.income)-n(usage.bonusIncome)):usage.income;
  const visibleRow=x=>specialView?x.bonusPeriod===bonusSelection:!x.bonusPeriod;
  const visibleFlags=economic?usage.flags.filter(visibleRow):[];
- const difference=income-total,ratio=income>0?total*100/income:null;
- const surplus=monthlySurplus(income,all);
+ const difference=income-total,ratio=income>0?(economic&&!specialView?scopedBuckets(all,false).reduce((v,g)=>v+g.amount,0):total)*100/income:null;
+ const ordinaryBuckets=economic&&!specialView?scopedBuckets(all,false):all;
+ const surplus=monthlySurplus(income,ordinaryBuckets);
  // When income has not been imported for the current cycle, keep the
  // category composition bar useful by using total spending as its basis.
  const chartBaseline=economic&&income<=0?total:income;
- const bars=ratioParts(all,chartBaseline);
+ const bars=ratioParts(ordinaryBuckets,chartBaseline);
  const budgetInfo=economic&&!specialView?window.householdFamilyShareV160?.budgetInfo?.():null;
  const variableBudget=budgetInfo?.ready?budgetInfo.amount:null;
  const budgetMetric=(id,spent)=>economic&&!specialView?window.householdExpenseBudgetV203?.get?.(
@@ -464,7 +465,7 @@ function render(){
  html+='<div class="hub-card">'+
  '<div class="hub-overview">'+
  (economic&&!specialView?[
- ['支出合計（ローン返済含む）',surplus.expense],['投資合計',surplus.investment],['名目余剰（投資後）',surplus.nominal],['実質収支（投資含む）',surplus.real]
+ ['通常支出合計（ローン返済含む）',surplus.expense],['特別費（通常収支対象外）',scopedBuckets(all,true).reduce((v,g)=>v+g.amount,0)],['投資合計',surplus.investment],['名目余剰（投資後）',surplus.nominal],['実質収支（投資含む）',surplus.real]
  ].map(([label,value])=>'<div class="hub-totals"><span>'+label+'</span><b>'+yen(value)+'</b></div>').join(''): '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
  '<div class="hub-totals hub-balance"><span>'+(economic?(specialView?'ボーナス残額':'通常収支'):'確認済み入金との差（口座移動を含む）')+'</span>'+
  '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>')+
@@ -479,7 +480,7 @@ function render(){
  for(const b of all){
    const expanded=openBucket===b.id;
    html+='<div class="hub-budget-group"><button type="button" class="hub-line" data-hub-bucket="'+esc(b.id)+'" aria-expanded="'+expanded+'">'+
-     '<span class="hub-rowtitle"><i class="hub-dot" style="background:'+b.color+'"></i>'+esc(b.label)+'</span>'+
+     '<span class="hub-rowtitle"><i class="hub-dot" style="background:'+b.color+'"></i>'+esc(economic&&!specialView&&b.id==='special'?b.label+'（通常収支対象外）':b.label)+'</span>'+
      '<span class="hub-amt">'+yen(b.amount)+
      '<span aria-hidden="true" class="hub-chevron">'+(expanded?'⌄':'›')+'</span></span></button>'+
      budgetProgressHtml(b)+'</div>';

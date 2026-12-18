@@ -3,8 +3,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const source=fs.readFileSync('sync-v24.js','utf8');
 const html=fs.readFileSync('index.html','utf8');
 const sw=fs.readFileSync('sw.js','utf8');
-assert.ok(html.includes('sync-v26.js?v=217'));
-assert.ok(sw.includes('./sync-v24.js?v=217'));
+assert.ok(html.includes('sync-v26.js?v=218'));
+assert.ok(sw.includes('./sync-v24.js?v=218'));
 assert.match(source,/select=revision,version,updated_at/);
 assert.match(source,/if\(header&&meta\.syncedFingerprint&&metaRev>0&&Number\(header\.revision\)===metaRev\)/);
 assert.match(source,/const row=header\?await fetchRemote\(\):null/);

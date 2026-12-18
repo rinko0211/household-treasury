@@ -5,7 +5,7 @@ const n=v=>Number.isFinite(Number(v))?Number(v):0;
 const iso=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):'';
 const normalized=v=>String(v||'').normalize('NFKC').replace(/[\s　()（）._\-／/・]/g,'').toUpperCase();
 const fullAmount=r=>Math.abs(n(r.purchase_total??r.original_amount??r.amount));
-const paidOnce=r=>r.count_in_spending!==false&&r.reconciliation_status!=='ABSORBED_DUPLICATE'&&!r.is_refinanced&&!r.is_refinance_adjustment;
+const paidOnce=r=>r.count_in_spending!==false&&r.deleted!==true&&!r.deleted_at&&r.absorbed!==true&&r.manually_deleted_v192!==true&&r.reference_only_v200!==true&&!['ABSORBED_DUPLICATE','RECLASSIFIED_CARD_PAYMENT','RECLASSIFIED_CASH_PAYMENT'].includes(String(r.reconciliation_status||'').toUpperCase())&&!r.is_refinanced&&!r.is_refinance_adjustment;
 const expense=r=>!r.economic_type||String(r.economic_type).toUpperCase()==='EXPENSE';
 const cardSig=r=>[
   normalized(r.card),normalized(r.pdf_card_identity||''),r.purchase_date,r.billing_month,

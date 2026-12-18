@@ -367,3 +367,15 @@ details>summary,
  #dashboard .grid>.kpi{grid-column:1/-1}
  #expenseHubV148 .hub-overview{grid-template-columns:1fr}
 }
+
+/* Mobile expense summary: constrain grid tracks and wrap the breakdown. */
+#expenseHubV148 .hub-overview,
+#expenseHubV148 .hub-overview>.hub-totals{min-width:0;max-width:100%;box-sizing:border-box}
+#expenseHubV148 .hub-overview>.hub-totals>*{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#expenseHubV148 .hub-overview .hub-breakdown{flex-basis:auto;width:100%;text-align:left;line-height:1.5}
+#expenseHubV148 .hub-rowtitle,#expenseHubV148 .hub-category-title{min-width:0;overflow-wrap:anywhere}
+#expenseHubV148 .hub-amt{flex-shrink:0}
+@media(max-width:480px){
+ #expenseHubV148 .hub-overview>.hub-totals{padding:9px}
+ #expenseHubV148 .hub-overview>.hub-totals>b{font-size:clamp(17px,5vw,24px)}
+}

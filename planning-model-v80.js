@@ -40,7 +40,7 @@
       const key=`${norm(r.card)}|${String(r.billing_month||String(r.date||'').slice(0,7))}`;if(!byKey.has(key))byKey.set(key,r);
       const c=cardMaster(st,r.card);if(!c||paymentMode(c)!=='FULL'||forecastMode(c)!=='BASELINE')continue;
       const base=baselineOf(c);if(!base||r.card_cashflow_override)continue;
-      const components=Math.max(0,Number(r.known_purchase_total)||0),total=forecastAmountForCard(c,components),exact=false;
+      const components=Math.max(0,Number(r.known_purchase_total)||0),postedSpecial=Math.min(components,Math.max(0,Number(r.posted_special_total)||0)),plannedSpecial=Math.max(0,Number(r.planned_special_total??r.scheduled_fixed_total)||0),total=forecastAmountForCard(c,components-postedSpecial)+postedSpecial+plannedSpecial,exact=false;
       r.amount=-total;r.baseline_amount=base;r.forecast_method=exact?'D_CARD_STANDARD_EXACT_V91':'BASELINE_FLOOR_V80';r.baseline_floor_applied=!exact&&total===base;r.baseline_exact_applied_v91=exact;
     }
     for(const c of monthlyBaselineCards(st)){

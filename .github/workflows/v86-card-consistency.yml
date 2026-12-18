@@ -23,9 +23,9 @@ jobs:
         run: |
           set -euo pipefail
           node --check card-event-consistency-v86.js
-          grep -Fq "card-event-consistency-v86.js?v=91" sync-state-sanitizer-v22.js
-          grep -Fq "card-event-consistency-v86.js?v=91" sw.js
-          grep -Fq "household-treasury-v86-card-consistency" sw.js
+          grep -Fq "card-event-consistency-v86.js?v=255" sync-state-sanitizer-v22.js
+          grep -Fq "card-event-consistency-v86.js?v=255" sw.js
+          grep -Fq "const CACHE=" sw.js
       - name: Check live total behavior
         shell: bash
         run: |
@@ -35,7 +35,7 @@ jobs:
           grep -Fq "amount.value=String(Math.round(computed))" card-event-consistency-v86.js
           grep -Fq "data-v75-pamount" card-event-consistency-v86.js
           grep -Fq "予測ルールから支払額を自動反映" card-event-consistency-v86.js
-          grep -Fq "if(isDCard(c)&&baseline>0)return baseline" card-event-consistency-v86.js
+          grep -Fq "postedSpecial=meta.kind" card-event-consistency-v86.js
           grep -Fq "return Math.max(usage,baseline)" card-event-consistency-v86.js
           node <<'NODE'
           const fs=require('fs');

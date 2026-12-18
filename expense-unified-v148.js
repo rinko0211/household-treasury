@@ -426,7 +426,7 @@ function aggregate(st,ul,economic,bonusRange){
 function scheduleRender(){
  if(renderQueued)return;renderQueued=true;
  const run=()=>{renderQueued=false;if($('expenses')?.classList.contains('active'))render()};
- if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,0);
+ if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else run();
 }
 function render(){
  const started=clock();try{return renderNow()}finally{perfStats.renders++;perfStats.renderMs+=clock()-started}

@@ -40,6 +40,9 @@ function checkTotals(expected,planned){
  assert.ok(p.components.scheduled.every(x=>x.planned_type==='SPECIAL'));
  assert.ok(!p.components.scheduled.some(x=>/未実績月額固定費/.test(x.name)));
  assert.equal(row('2026-12').amount,-250000,'The normal forecast floor remains ¥250k');
+ st.purchaseEvents.push({purchase_id:'large-special',card:'JAL/DC系',purchase_date:'2026-11-10',billing_month:'2026-12',original_amount:300000,spending_class:'SPECIAL'});
+ assert.equal(row('2026-12').amount,-550000,'Posted special expense adds to the ordinary card master even above its floor');
+ st.purchaseEvents.pop();
  assert.equal(row('2027-01').amount,-250000,'The normal forecast floor remains ¥250k');
  const normalized=win.householdCardBaselineFloorV94.normalizeRows([p])[0];
  assert.equal(normalized.amount,-670000,'final floor normalizer retains special planned purchases');

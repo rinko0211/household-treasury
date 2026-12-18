@@ -555,8 +555,14 @@ window.replaceTreasuryState=n=>{
   state=next;
   try{normalize();localStorage.setItem(KEY,JSON.stringify(state))}
   catch(e){state=previous;window.setTreasurySaveStatus?.('端末保存失敗：容量・ストレージ設定を確認してください');throw e}
-  injectUi();render();return true
+  injectUi();if(window.__treasuryApplyingRemote){scheduleTreasuryRender()}else render();return true
 };
 window.setTreasurySaveStatus=t=>$('saveStatus').textContent=t;
-load();render();ensureHeaderImportShortcut();
+let treasuryRenderQueued=false;
+function scheduleTreasuryRender(){
+ if(treasuryRenderQueued)return;treasuryRenderQueued=true;
+ const run=()=>{treasuryRenderQueued=false;render()};
+ if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,0);
+}
+load();ensureHeaderImportShortcut();scheduleTreasuryRender();
 window.addEventListener('treasury:pagechange',render);

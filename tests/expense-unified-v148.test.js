@@ -774,3 +774,16 @@ console.log('PASS '+asserts+' expense unified v148 assertions');
  eq(sum(app.bonusBuckets(app.usageBuckets(u,b,true),null)),1000,'Ordinary special remains in monthly ledger');
  eq(JSON.stringify(b),before,'No source mutation');
 }
+
+// Ordinary surplus excludes non-bonus special purchases; source rows remain intact.
+{
+ const buckets=[{id:'fixed',amount:100,items:[{amount:100,spendingClass:'NORMAL'}]},{id:'special',amount:70,items:[{amount:70,spendingClass:'SPECIAL'}]},{id:'ideco',amount:20,items:[{amount:20}]}];
+ const result=app.monthlySurplus(200,app.scopedBuckets(buckets,false));
+ eq(result.expense,100,'ordinary expense excludes special');
+ eq(result.nominal,80,'ordinary nominal surplus');
+ eq(result.real,100,'ordinary real surplus');
+ eq(buckets[1].amount,70,'special source preserved');
+ const prior={account:'a',date:'2026-10-01',description_raw:'銀行 普通預金',amount:-30,economic_type:'TRANSFER'};
+ const current={...prior,date:'2026-10-02',economic_type:'EXPENSE',cashflow_type:'UNKNOWN',semantic_manual_override:true};
+ eq(window.householdUsageLedgerV157.bankKindWithHistory(current,{cashTransactions:[prior,current]}),'expense','explicit expense wins over history');
+}

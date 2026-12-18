@@ -87,10 +87,9 @@
       let added=0,duplicates=0,review=0,linkedAdjustments=0; const withinFile={};
       for(const x of regular){
         const base=purchaseBaseKey(x),sameExisting=state.purchaseEvents.filter(p=>purchaseBaseKey(p)===base),isInstallment=/分割|リボ|回/.test(x.payment_method||'');
-        if(isInstallment&&sameExisting.length){duplicates++;continue}
         const idx=(withinFile[base]||0)+1;withinFile[base]=idx;
-        const exact=sameExisting.find(p=>p.source_file===x.source_file&&Number(p.occurrence_index||1)===idx);if(exact){duplicates++;continue}
-        x.occurrence_index=idx;state.purchaseEvents.push(x);if(x.confidence<.7){addReview({source:x.card,date:x.purchase_date,merchant:x.merchant_raw,confidence:x.confidence});review++}added++;
+        const exact=sameExisting.find(p=>Number(p.occurrence_index||1)===idx);if(exact){duplicates++;continue}
+        x.occurrence_index=idx;x.purchase_id=hash32([base,idx].join('|'));state.purchaseEvents.push(x);if(x.confidence<.7){addReview({source:x.card,date:x.purchase_date,merchant:x.merchant_raw,confidence:x.confidence});review++}added++;
       }
       for(const adj of adjustments){
         const candidates=state.purchaseEvents.filter(p=>p.card==='Rakuten'&&p.purchase_date===adj.purchase_date&&Number(p.original_amount)===Number(adj.original_amount));

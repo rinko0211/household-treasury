@@ -87,6 +87,10 @@
     document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
     document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
     button?.classList.add('active');$(page)?.classList.add('active');
+    if(page==='sync'){
+      window.dispatchEvent(new CustomEvent('treasury:pagechange',{detail:{page}}));
+      return;
+    }
     try{window.render?.()}catch{}
   }
   function ensureHeaderActions(){

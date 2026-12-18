@@ -18,9 +18,9 @@ assert.match(editor,/source:'imports'/);
 assert.match(editor,/nextAfterSave\(editContext,nextRecord\)/);
 assert.match(editor,/importEditSaved\(editContext,kind,id\)/);
 assert.match(simple,/records:fresh\.out\.map\(/,'Direct CSV picker emits exact source identifiers');
-assert.match(loader,/import-postedit-v229\.js\?v=245/);
-assert.match(sw,/\.\/import-postedit-v229\.js\?v=245/);
-assert.match(html,/sync-state-sanitizer-v22\.js\?v=248/);
+assert.match(loader,/import-postedit-v229\.js\?v=249/);
+assert.match(sw,/\.\/import-postedit-v229\.js\?v=249/);
+assert.match(html,/sync-state-sanitizer-v22\.js\?v=249/);
 const calls=[],events={},disk=new Map(),elements={};
 const grid={firstChild:null,insertBefore(el){el.isConnected=true;elements[el.id]=el}};
 const node=id=>elements[id]||(elements[id]={id,style:{},dataset:{},isConnected:true,
@@ -68,11 +68,11 @@ async function main(){
  assert.equal(calls[2].kind,'cash');
  const next=api.nextFor('purchase','credit-1');
  assert.equal(next.kind,'cash_expense');
- // Existing source data changing on reimport is also offered for correction.
+ // Existing source metadata changes must not reopen review.
  const before=api.snapshot();
  state.purchaseEvents[0].merchant_raw='店舗 更新';
  const changed=api.difference(before,api.snapshot());
- assert.deepEqual(JSON.parse(JSON.stringify(changed)),[{kind:'purchase',id:'credit-1'}]);
+ assert.deepEqual(JSON.parse(JSON.stringify(changed)),[]);
  // Duplicate / no-op results do not add a second row.
  const earlier=calls.length;
  api.receive([{kind:'purchase',id:'credit-1'}]);

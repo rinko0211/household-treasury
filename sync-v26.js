@@ -16,4 +16,13 @@ window.fetch = (input, init) => {
   return nativeFetch(input, init);
 };
 
+// Load the local SDK without blocking HTML parsing or navigation.
+if(!window.supabase?.createClient){
+ await new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src='./vendor/supabase-js-2.105.0.umd.js?v=258';
+   script.onload=resolve;script.onerror=()=>reject(new Error('同期ライブラリの読み込み失敗'));
+   document.head.appendChild(script);
+ });
+}
 await import('./sync-v24.js?v=258');

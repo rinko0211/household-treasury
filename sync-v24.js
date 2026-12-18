@@ -245,9 +245,10 @@ window.addEventListener('focus',()=>{
  if(user&&accessToken&&(!syncReady||Date.now()-lastSuccessfulCheckAt>30000))queueInitialize('画面復帰');
 });
 supabase.auth.onAuthStateChange((event,session)=>{user=session?.user||null;accessToken=session?.access_token||'';setAuthUi();renderSafetyUi();if(!user){syncReady=false;return}if(event==='TOKEN_REFRESHED'){try{supabase.realtime.setAuth(accessToken)}catch{}}
- if(event==='SIGNED_IN'||(event==='INITIAL_SESSION'&&!syncReady)||(event==='TOKEN_REFRESHED'&&!syncReady))queueInitialize(`Auth ${event}`)});
+ if(event==='SIGNED_IN'||(event==='TOKEN_REFRESHED'&&!syncReady))queueInitialize(`Auth ${event}`)});
 ensureSafetyUi();renderSafetyUi();
 (async()=>{try{lastInitStage='boot-session';renderSafetyUi();const{data,error}=await supabase.auth.getSession();if(error)throw error;user=data.session?.user||null;accessToken=data.session?.access_token||'';setAuthUi();renderSafetyUi();if(user&&accessToken)await initializeSync('起動時セッション');else status('未サインイン','同じアカウントでPC/スマホを接続してください。')}catch(e){lastInitError=e.message||String(e);lastInitStage='boot-error';status('認証エラー',lastInitError);renderSafetyUi()}})();
 
 // Only the logged-in owner can use this JWT to publish a sanitized family summary.
 window.householdShareSyncContext=()=>({token:accessToken,revision:remoteRevision,ready:syncReady,blocked:syncBlocked});
+

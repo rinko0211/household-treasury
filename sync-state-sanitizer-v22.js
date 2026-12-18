@@ -72,7 +72,7 @@
   injectClassic('./storage-budget-v55.js?v=124', 'data-household-storage-budget-v55');
   injectClassic('./master-manager-v27.js?v=110', 'data-household-master-v27');
   injectClassic('./card-settings-unified-v77.js?v=171', 'data-household-card-settings-unified-v77');
-  injectClassic('./import-engine-v28.js?v=244', 'data-household-import-v28');
+  injectClassic('./import-engine-v28.js?v=249', 'data-household-import-v28');
   injectClassic('./csv-parser-v73.js?v=73', 'data-household-csv-parser-v73');
   injectClassic('./asset-snapshot-v85.js?v=85', 'data-household-asset-snapshot-v85');
   // v100 renders imported assetSnapshots directly on Wealth; no manual monthly snapshot required.

@@ -431,12 +431,13 @@ function render(){
  const income=economic?(specialView?usage.byKind.income.filter(x=>x.bonusPeriod===bonusSelection).reduce((v,x)=>v+n(x.amount),0):n(usage.income)-n(usage.bonusIncome)):usage.income;
  const visibleRow=x=>specialView?x.bonusPeriod===bonusSelection:!x.bonusPeriod;
  const visibleFlags=economic?usage.flags.filter(visibleRow):[];
- const difference=income-total,ratio=income>0?total*100/income:null;
- const surplus=monthlySurplus(income,all);
+ const difference=income-total,ratio=income>0?(economic&&!specialView?scopedBuckets(all,false).reduce((v,g)=>v+g.amount,0):total)*100/income:null;
+ const ordinaryBuckets=economic&&!specialView?scopedBuckets(all,false):all;
+ const surplus=monthlySurplus(income,ordinaryBuckets);
  // When income has not been imported for the current cycle, keep the
  // category composition bar useful by using total spending as its basis.
- const chartBaseline=economic&&income<=0?total:income;
- const bars=ratioParts(all,chartBaseline);
+ const chartBaseline=economic&&income<=0?ordinaryBuckets.reduce((v,g)=>v+g.amount,0):income;
+ const bars=ratioParts(ordinaryBuckets,chartBaseline);
  const budgetInfo=economic&&!specialView?window.householdFamilyShareV160?.budgetInfo?.():null;
  const variableBudget=budgetInfo?.ready?budgetInfo.amount:null;
  const budgetMetric=(id,spent)=>economic&&!specialView?window.householdExpenseBudgetV203?.get?.(
@@ -464,7 +465,7 @@ function render(){
  html+='<div class="hub-card">'+
  '<div class="hub-overview">'+
  (economic&&!specialView?[
- ['支出合計（ローン返済含む）',surplus.expense],['投資合計',surplus.investment],['名目余剰（投資後）',surplus.nominal],['実質収支（投資含む）',surplus.real]
+ ['通常支出合計（ローン返済含む）',surplus.expense],['特別費（通常収支対象外）',scopedBuckets(all,true).reduce((v,g)=>v+g.amount,0)],['投資合計',surplus.investment],['名目余剰（投資後）',surplus.nominal],['実質収支（投資含む）',surplus.real]
  ].map(([label,value])=>'<div class="hub-totals"><span>'+label+'</span><b>'+yen(value)+'</b></div>').join(''): '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
  '<div class="hub-totals hub-balance"><span>'+(economic?(specialView?'ボーナス残額':'通常収支'):'確認済み入金との差（口座移動を含む）')+'</span>'+
  '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>')+
@@ -479,7 +480,7 @@ function render(){
  for(const b of all){
    const expanded=openBucket===b.id;
    html+='<div class="hub-budget-group"><button type="button" class="hub-line" data-hub-bucket="'+esc(b.id)+'" aria-expanded="'+expanded+'">'+
-     '<span class="hub-rowtitle"><i class="hub-dot" style="background:'+b.color+'"></i>'+esc(b.label)+'</span>'+
+     '<span class="hub-rowtitle"><i class="hub-dot" style="background:'+b.color+'"></i>'+esc(economic&&!specialView&&b.id==='special'?b.label+'（通常収支対象外）':b.label)+'</span>'+
      '<span class="hub-amt">'+yen(b.amount)+
      '<span aria-hidden="true" class="hub-chevron">'+(expanded?'⌄':'›')+'</span></span></button>'+
      budgetProgressHtml(b)+'</div>';
@@ -493,12 +494,13 @@ function render(){
  '<div class="hub-progress" role="img" aria-label="'+(economic?'資金用途構成':'銀行資金流出構成')+'">'+bars.html+'</div>'+
  '<div class="hub-legend">'+bars.legend+'</div>';
  if(economic){
-   const scopedCash=usage.byKind.cash.filter(visibleRow);
+   const paymentVisible=x=>visibleRow(x)&&(specialView||x.spendingClass!=='SPECIAL');
+   const scopedCash=usage.byKind.cash.filter(paymentVisible);
    const noDate=scopedCash.filter(x=>!x.date);
    const provisional=scopedCash.filter(x=>x.provisional&&x.date);
    const sum=x=>x.reduce((v,r)=>v+r.amount,0);
-   html+='<p class="hub-muted" style="margin-top:12px">現金・商品券等 '+yen(sum(scopedCash))+
-     '／カード利用 '+yen(sum(usage.byKind.purchase.filter(visibleRow)))+'／口座直接支出 '+yen(sum(usage.byKind.bank.filter(visibleRow)))+'</p>';
+   html+='<p class="hub-muted" style="margin-top:12px">'+(specialView?'':'通常費の原明細（個人費調整前）：')+'現金・商品券等 '+yen(sum(scopedCash))+
+     '／カード利用 '+yen(sum(usage.byKind.purchase.filter(paymentVisible)))+'／口座直接支出 '+yen(sum(usage.byKind.bank.filter(paymentVisible)))+'</p>';
    if(noDate.length||provisional.length)html+='<p class="hub-muted">監査サイクル帰属：日付未確定 '+
      yen(sum(noDate))+'（'+noDate.length+'件）、仮記帳 '+yen(sum(provisional))+'（'+provisional.length+'件）。購入日は確定していません。</p>';
    if(!specialView&&usage.unresolvedBankFee)html+='<p class="hub-muted" style="color:#ffbe6b">未解決銀行手数料 '+

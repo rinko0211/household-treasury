@@ -159,9 +159,9 @@
   injectClassic('./cashflow-reconciliation-v102.js?v=247', 'data-household-cashflow-reconciliation-v102');
   // v135: final salary authority after all forecast wrappers; prevents partial salary deposits suppressing payroll.
   injectClassic('./cashflow-salary-canonical-v135.js?v=247', 'data-household-salary-canonical-v135');
-  injectClassic('./card-cashflow-authority-v256.js?v=256', 'data-household-card-cashflow-authority-v256');
   // v139: scope MDC statement purchases by physical card, not generic JAL card name.
   injectClassic('./mdc-card-import-scope-v139.js?v=139', 'data-household-mdc-card-scope-v139');
+  injectClassic('./card-cashflow-authority-v256.js?v=256', 'data-household-card-cashflow-authority-v256');
   // v136: parse validated MDC card PDF locally, preview, then route through existing card CSV importer.
   injectClassic('./mdc-pdf-import-v136.js?v=245', 'data-household-mdc-pdf-import-v136');
   // v140: d-card statement CSV has its own validated ingestion and economic categories.

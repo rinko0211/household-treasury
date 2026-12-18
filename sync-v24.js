@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.105.0';
 
 const SUPABASE_URL='https://vqgofvnqmformckkkyur.supabase.co';
 const SUPABASE_KEY='sb_publishable_X0PF6BYxBWXtZPQtU6wzgQ_ud7nY-eO';
@@ -8,7 +8,7 @@ const CONFLICT_KEY='householdTreasuryConflictBackup';
 const REMOTE_BACKUP_KEY='householdTreasuryRemoteConflictBackup';
 const SESSION_PASS_KEY='householdTreasuryVaultPassphrase';
 const DEVICE_PASS_KEY='householdTreasuryVaultPassphraseDevice';
-const supabase=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const supabase=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,experimental:{passkey:true}}});
 
 let user=null,accessToken='',remoteRevision=0,syncReady=false,syncBlocked=false,pushInFlight=false,channel=null,pushTimer=null,passTimer=null,initSeq=0,initTimer=null,initInFlight=false,initQueuedReason='',lastInitStartedAt=0,lastSuccessfulCheckAt=0,recoveryTimer=null,recoveryFailures=0,lastInitStage='boot',lastInitError='';
 const INIT_MIN_INTERVAL_MS=5000;
@@ -102,7 +102,7 @@ function getPass(){
   return p
 }
 function creds(){const email=$('cloudEmail')?.value.trim(),password=$('cloudPassword')?.value||'';if(!email)throw new Error('同期メールを入力してください。');if(password.length<8)throw new Error('同期ログイン用パスワードは8文字以上にしてください。');return{email,password}}
-function setAuthUi(){const ok=!!user;$('cloudSignOutBtn')?.classList.toggle('hidden',!ok);$('cloudSignInBtn')?.classList.toggle('hidden',ok);$('cloudSignUpBtn')?.classList.toggle('hidden',ok);if($('cloudUser'))$('cloudUser').value=user?.email||user?.id||''}
+function setAuthUi(){const ok=!!user,passkeyAvailable=!!window.PublicKeyCredential;$('cloudSignOutBtn')?.classList.toggle('hidden',!ok);$('cloudSignInBtn')?.classList.toggle('hidden',ok);$('cloudSignUpBtn')?.classList.toggle('hidden',ok);$('cloudPasskeySignInBtn')?.classList.toggle('hidden',ok||!passkeyAvailable);$('cloudPasskeyEnrollBtn')?.classList.toggle('hidden',!ok||!passkeyAvailable);if($('cloudUser'))$('cloudUser').value=user?.email||user?.id||''}
 function restHeaders(extra={}){if(!accessToken)throw new Error('認証トークンがありません。サインインし直してください。');return{'apikey':SUPABASE_KEY,'Authorization':`Bearer ${accessToken}`,'Content-Type':'application/json',...extra}}
 // Slow/mobile links need long enough to transfer the full encrypted ledger.
 const REST_GET_TIMEOUT_MS=180000;
@@ -236,6 +236,8 @@ window.cloudSyncOnLocalSave=()=>{if(!user){window.setTreasurySaveStatus?.('ロ�
 
 $('cloudSignUpBtn').onclick=async()=>{try{const{email,password}=creds();const{data,error}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:APP_URL}});if(error)throw error;if(data.session){user=data.user;accessToken=data.session.access_token;setAuthUi();queueInitialize('登録直後')}else{status('確認待ち','確認メールで認証後、サインインしてください。')}}catch(e){status('登録エラー',e.message);alert(e.message)}};
 $('cloudSignInBtn').onclick=async()=>{try{const{email,password}=creds();const{data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;user=data.user;accessToken=data.session?.access_token||'';setAuthUi();status('サインイン済み','REST同期を開始します。');queueInitialize('サインイン直後')}catch(e){status('認証エラー',e.message);alert(e.message)}};
+$('cloudPasskeySignInBtn').onclick=async()=>{try{const{data,error}=await supabase.auth.signInWithPasskey();if(error)throw error;user=data.user;accessToken=data.session?.access_token||'';setAuthUi();status('サインイン済み','パスキーで認証しました。');queueInitialize('パスキー認証直後')}catch(e){status('パスキー認証エラー',e.message);alert(e.message)}};
+$('cloudPasskeyEnrollBtn').onclick=async()=>{try{const{error}=await supabase.auth.registerPasskey();if(error)throw error;status('パスキー登録済み','この端末で次回からパスキーを使えます。')}catch(e){status('パスキー登録エラー',e.message);alert(e.message)}};
 $('cloudSignOutBtn').onclick=async()=>{syncReady=false;syncBlocked=false;remoteRevision=0;initSeq++;clearRecovery();clearTimeout(pushTimer);if(channel){try{await supabase.removeChannel(channel)}catch{}channel=null}await supabase.auth.signOut();user=null;accessToken='';setAuthUi();status('未サインイン','サインアウトしました。')};
 const sessionPass=sessionStorage.getItem(SESSION_PASS_KEY)||localStorage.getItem(DEVICE_PASS_KEY)||'';if(sessionPass&&$('vaultPassphrase')){$('vaultPassphrase').value=sessionPass;sessionStorage.setItem(SESSION_PASS_KEY,sessionPass)}
 $('vaultPassphrase')?.addEventListener('input',()=>{clearTimeout(passTimer);const p=$('vaultPassphrase').value;if(p.length>=8){sessionStorage.setItem(SESSION_PASS_KEY,p);localStorage.setItem(DEVICE_PASS_KEY,p);passTimer=setTimeout(()=>queueInitialize('パスフレーズ更新'),400)}else{sessionStorage.removeItem(SESSION_PASS_KEY);localStorage.removeItem(DEVICE_PASS_KEY);syncReady=false;status('Realtime待機','8文字以上の暗号化パスフレーズを入力してください。')}});

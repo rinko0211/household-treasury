@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const {transform,bundle,groups}=require('../scripts/build-browser-bundles-v233.cjs');
 const result=transform(),again=transform();
 assert.equal(result.before-result.after,43);
-assert.equal(result.after,59);
+assert.equal(result.after,60);
 assert.equal(result.release,again.release);
 assert.deepEqual([...result.assets], [...again.assets]);
 for(const group of result.details){

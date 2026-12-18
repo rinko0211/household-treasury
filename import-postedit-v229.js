@@ -62,9 +62,12 @@ function label(item,row){
  const owner=nature==='PERSONAL'?row.personal_owner_v193==='wife'?'（妻）':row.personal_owner_v193==='self'?'（本人）':'（対象未設定）':'';
  return spend+' / '+n+owner;
 }
+function needsReview(row){
+ return !!row && row.deleted!==true && !row.deleted_at && row.absorbed!==true && row.count_in_spending!==false && row.reference_only_v200!==true;
+}
 function nextFor(kind,id){
  const index=items.findIndex(x=>x.kind===String(kind)&&x.id===String(id)),st=raw();
- for(let i=index+1;i<items.length;i++)if(!items[i].reviewed&&lookup(items[i],st))
+ for(let i=index+1;i<items.length;i++)if(!items[i].reviewed&&needsReview(lookup(items[i],st)))
   return {kind:items[i].kind,id:items[i].id};
  return null;
 }
@@ -106,7 +109,8 @@ function renderList(){
  if(!list||!status)return;
  const st=raw(),index=new Map();
  for(const kind of ['purchase','cash_expense','cash'])sourceRows(st,kind).forEach((row,i)=>index.set(key(kind,rowId(kind,row,i)),row));
- const pending=items.filter(x=>!x.reviewed&&index.has(key(x.kind,x.id)));
+ const seen=new Set();
+ const pending=items.filter(x=>{const k=key(x.kind,x.id);if(x.reviewed||seen.has(k)||!needsReview(index.get(k)))return false;seen.add(k);return true});
  if(pending.length!==items.length){items=pending;persistReview()}
  host.hidden=!items.length;
  status.textContent=items.length?'未確認 '+items.length+'件':'';
@@ -140,7 +144,7 @@ function receive(records,autoOpen=true){
  for(const ref of records){
   const kind=String(ref?.kind||''),id=String(ref?.id||'');
   if(!['purchase','cash_expense','cash'].includes(kind)||!id||id.length>200)continue;
-  if(!lookup({kind,id},st))continue;
+  if(!needsReview(lookup({kind,id},st)))continue;
   if(items.some(x=>x.kind===kind&&x.id===id))continue;
   items.push({kind,id,reviewed:false});appended++;if(!first)first={kind,id};
  }

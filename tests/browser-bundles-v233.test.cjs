@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const {transform,bundle,groups}=require('../scripts/build-browser-bundles-v233.cjs');
 const result=transform(),again=transform();
 assert.equal(result.before-result.after,43);
-assert.equal(result.after,59);
+assert.equal(result.after,60);
 assert.equal(result.release,again.release);
 assert.deepEqual([...result.assets], [...again.assets]);
 for(const group of result.details){
@@ -12,7 +12,7 @@ for(const group of result.details){
  assert.ok(runtime.includes(group.url));
  for(const name of group.files)assert.ok(!runtime.includes('./'+name+'?v='));
 }
-assert.match(result.html,/<script type="module" src="\.\/sync-v26\.js\?v=219"><\/script>/);
+assert.match(result.html,/<script type="module" src="\.\/sync-v26\.js\?v=258"><\/script>/);
 assert.match(result.html,/<script src="\.\/recovery-safety\.js\?v=127"><\/script>/);
 assert.match(result.loader,/mobile-runtime-gate-v72\.js/);
 assert.match(result.loader,/semantic-observer-guard-v71\.js/);

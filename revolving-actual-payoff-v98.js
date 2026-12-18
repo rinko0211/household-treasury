@@ -252,16 +252,22 @@
       if (hasActual(st,c.name,ym)) continue;
       const purchases=purchaseByYm.get(ym)||[];
       const scheduled=(scheduledByYm.get(ym)||[]).filter(s=>!purchases.some(p=>linkedToMaster(p,s.master)));
-      const known=purchases.reduce((a,p)=>a+purchaseAmount(p),0),scheduledTotal=scheduled.reduce((a,s)=>a+s.amount,0),components=known+scheduledTotal;
+      const known=purchases.reduce((a,p)=>a+purchaseAmount(p),0),scheduledTotal=scheduled.reduce((a,s)=>a+s.amount,0);
+      const isSpecialMaster=m=>String(m.expense_scope||m.spending_class||m.ordinary_or_special||'').toUpperCase()==='SPECIAL'||String(m.cadence||'').toUpperCase()==='ONCE';
+      const plannedSpecial=scheduled.filter(x=>isSpecialMaster(x.master)).reduce((a,x)=>a+x.amount,0);
+      const postedSpecial=purchases.filter(p=>String(p.spending_class||p.expense_scope||p.ordinary_or_special||'').toUpperCase()==='SPECIAL'||!!p.bonus_period_v241||
+        (scheduledByYm.get(ym)||[]).some(x=>isSpecialMaster(x.master)&&linkedToMaster(p,x.master))).reduce((a,p)=>a+purchaseAmount(p),0);
+      const ordinaryComponents=known-postedSpecial+scheduledTotal-plannedSpecial;
       const o=overrideFor(st,c.name,ym),defaultDate=dateFor(ym,settle);
-      const amount=o?Math.max(0,Number(o.amount)||0):baseline?Math.max(base,components):components;
+      const ordinaryFloor=o?Math.max(0,Number(o.amount)||0):baseline?base:0;
+      const amount=Math.max(ordinaryFloor,ordinaryComponents)+postedSpecial+plannedSpecial;
       if (amount<=0) continue;
       rows.push({
         id:`card-estimate:v98:${norm(c.name)}:${ym}`,date:o?.date||defaultDate,name:`${c.name} 見込請求（完済後一括）`,amount:-amount,
         type:'CARD_ESTIMATE',source:'card_estimate_v98',generated:true,record_kind:'FORECAST_EVENT',economic_type:'TRANSFER',estimated:true,
         card:c.name,billing_month:ym,payment_model:'FULL_AFTER_ACTUAL_PAYOFF',auto_full_after_payoff_v98:true,revolving_payoff_date:payoffDate,
-        known_purchase_total:known,scheduled_fixed_total:scheduledTotal,component_count:purchases.length+scheduled.length,
-        components:{purchases:purchases.map(p=>({name:p.merchant_raw||p.merchant_normalized||'カード利用',amount:purchaseAmount(p),spend_date:p.purchase_date||''})),scheduled:scheduled.map(s=>({name:s.name,amount:s.amount,spend_date:s.spendDate,payment_date:s.payDate,master_id:s.master.id}))},
+        known_purchase_total:known,posted_special_total:postedSpecial,planned_special_total:plannedSpecial,scheduled_fixed_total:scheduledTotal,component_count:purchases.length+scheduled.length,
+        components:{purchases:purchases.map(p=>({name:p.merchant_raw||p.merchant_normalized||'カード利用',amount:purchaseAmount(p),spend_date:p.purchase_date||''})),scheduled:scheduled.map(s=>({name:s.name,amount:s.amount,spend_date:s.spendDate,payment_date:s.payDate,master_id:s.master.id,planned_type:isSpecialMaster(s.master)?'SPECIAL':'NORMAL'}))},
         baseline_amount:baseline?base:0,forecast_method:o?'MANUAL_OVERRIDE':'ACTUAL_PAYOFF_TO_FULL_V98',card_cashflow_override:!!o,card_cashflow_override_id:o?.id||null,
         closing_day:close,settlement_day:settle
       });

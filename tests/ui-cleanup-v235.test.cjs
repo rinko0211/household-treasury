@@ -11,7 +11,7 @@ for(const [page,label] of Object.entries({dashboard:'ホーム',cashflow:'資金
 assert.match(css,/nav\.tabs\{display:flex;flex-wrap:wrap;overflow:visible/);
 assert.match(css,/#dashboard \.grid>\.kpi\{grid-column:span 6/);
 assert.match(css,/hub-overview/);
-assert.ok(hub.indexOf('class="hub-overview"')<hub.indexOf('通常収入（賞与を除く）'));
+assert.ok(hub.indexOf('class="hub-overview"')<hub.indexOf('収入（ボーナス除く）'));
 assert.match(hub,/reviewOpen\?reviewRowsHtml\(visibleFlags,st\):''/);
 assert.match(hub,/rows\.innerHTML=reviewRowsHtml\(reviewFlags,reviewState\|\|stateNow\(\)\)/);
 assert.match(hub,/bindDrilldown\(rows\)/);

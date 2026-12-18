@@ -436,7 +436,7 @@ function render(){
  const surplus=monthlySurplus(income,ordinaryBuckets);
  // When income has not been imported for the current cycle, keep the
  // category composition bar useful by using total spending as its basis.
- const chartBaseline=economic&&income<=0?total:income;
+ const chartBaseline=economic&&income<=0?ordinaryBuckets.reduce((v,g)=>v+g.amount,0):income;
  const bars=ratioParts(ordinaryBuckets,chartBaseline);
  const budgetInfo=economic&&!specialView?window.householdFamilyShareV160?.budgetInfo?.():null;
  const variableBudget=budgetInfo?.ready?budgetInfo.amount:null;
@@ -494,12 +494,13 @@ function render(){
  '<div class="hub-progress" role="img" aria-label="'+(economic?'資金用途構成':'銀行資金流出構成')+'">'+bars.html+'</div>'+
  '<div class="hub-legend">'+bars.legend+'</div>';
  if(economic){
-   const scopedCash=usage.byKind.cash.filter(visibleRow);
+   const paymentVisible=x=>visibleRow(x)&&(specialView||x.spendingClass!=='SPECIAL');
+   const scopedCash=usage.byKind.cash.filter(paymentVisible);
    const noDate=scopedCash.filter(x=>!x.date);
    const provisional=scopedCash.filter(x=>x.provisional&&x.date);
    const sum=x=>x.reduce((v,r)=>v+r.amount,0);
-   html+='<p class="hub-muted" style="margin-top:12px">現金・商品券等 '+yen(sum(scopedCash))+
-     '／カード利用 '+yen(sum(usage.byKind.purchase.filter(visibleRow)))+'／口座直接支出 '+yen(sum(usage.byKind.bank.filter(visibleRow)))+'</p>';
+   html+='<p class="hub-muted" style="margin-top:12px">'+(specialView?'':'通常費の原明細（個人費調整前）：')+'現金・商品券等 '+yen(sum(scopedCash))+
+     '／カード利用 '+yen(sum(usage.byKind.purchase.filter(paymentVisible)))+'／口座直接支出 '+yen(sum(usage.byKind.bank.filter(paymentVisible)))+'</p>';
    if(noDate.length||provisional.length)html+='<p class="hub-muted">監査サイクル帰属：日付未確定 '+
      yen(sum(noDate))+'（'+noDate.length+'件）、仮記帳 '+yen(sum(provisional))+'（'+provisional.length+'件）。購入日は確定していません。</p>';
    if(!specialView&&usage.unresolvedBankFee)html+='<p class="hub-muted" style="color:#ffbe6b">未解決銀行手数料 '+

@@ -185,6 +185,6 @@
   injectClassic('./wife-personal-reference-v205.js?v=205','data-household-wife-reference-v205');
   // v229: show newly imported transactions and reuse exactly the same 支出 editor.
   // Keep last so that every provider's importOne wrapper is already installed.
-  injectClassic('./import-postedit-v229.js?v=249','data-household-import-postedit-v229');
+  injectClassic('./import-postedit-v229.js?v=250','data-household-import-postedit-v229');
   // v92/v93 exact d-card overlay retired in v94.
 })();

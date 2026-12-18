@@ -404,7 +404,34 @@ function reviewRowsHtml(flags,st){
          '</div><b class="hub-amt">'+yen(r.amount)+'</b></div></div>';
      }).join('');
 }
+// Exact snapshot key: catches in-place edits, imports and remote replacements.
+let aggregateCache=null,renderQueued=false;
+const perfStats={hits:0,misses:0,aggregateMs:0,renderMs:0,renders:0};
+const clock=()=>globalThis.performance?.now?.()??Date.now();
+function aggregate(st,ul,economic,bonusRange){
+ const start=clock();
+ let key=null;try{key=JSON.stringify([month,cycle,economic,bonusRange,localDate(),st])}catch{}
+ const deps=[ul,semantics(),nature(),engine(),window.householdPersonalLedgerV186,window.householdManualExpenseDeleteV192];
+ if(key!==null&&aggregateCache?.key===key&&deps.every((v,i)=>v===aggregateCache.deps[i])){
+   perfStats.hits++;perfStats.aggregateMs+=clock()-start;return aggregateCache.value;
+ }
+ const usage=ul.calculate(st,month,cycle,bonusRange);
+ const bank=economic?null:ul.bankFlow(st,month,cycle);
+ const personal=economic?window.householdPersonalLedgerV186?.presentation?.(st,usage):null;
+ const complete=economic?usageBuckets(usage,st,true,personal):bank.buckets;
+ const value={usage,bank,personal,complete};
+ aggregateCache=key===null?null:{key,deps,value};
+ perfStats.misses++;perfStats.aggregateMs+=clock()-start;return value;
+}
+function scheduleRender(){
+ if(renderQueued)return;renderQueued=true;
+ const run=()=>{renderQueued=false;if($('expenses')?.classList.contains('active'))render()};
+ if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,0);
+}
 function render(){
+ const started=clock();try{return renderNow()}finally{perfStats.renders++;perfStats.renderMs+=clock()-started}
+}
+function renderNow(){
  if(!mount())return false;
  const priorReview=$('hubReviewV157');if(priorReview)reviewOpen=!!priorReview.open;
  if(!month)month=initialMonth();
@@ -416,13 +443,8 @@ function render(){
  const specialView=economic&&scope==='special';
  if(specialView&&!bonusSelection)bonusSelection=ul.bonusKey(localDate());
  const bonusRange=specialView?ul.bonusRange(bonusSelection):null;
- const usage=ul.calculate(st,month,cycle,bonusRange);
- // Bank flow is only needed for the cash-outflow view; the default
- // purchase-date view must not scan all bank records twice.
- const bank=economic?null:ul.bankFlow(st,month,cycle);
+ const {usage,bank,personal,complete}=aggregate(st,ul,economic,bonusRange);
  const p=economic?usage:bank;
- const personal=economic?window.householdPersonalLedgerV186?.presentation?.(st,usage):null;
- const complete=economic?usageBuckets(usage,st,true,personal):bank.buckets;
  const all=economic?bonusBuckets(complete,bonusRange?.key):complete;
  if(specialView){const loans=all.find(g=>g.id==='fixed'),purchases=all.find(g=>g.id==='special');if(loans)loans.label='ボーナス払い・ローン';if(purchases)purchases.label='ボーナス支出';}
  // Existing matched canonical purchases already contributed to funds.
@@ -728,13 +750,13 @@ function boot(){
  if(!engine()){setTimeout(boot,90);return}
  if(!month)month=initialMonth();
  mount();
- window.addEventListener('treasury:pagechange',e=>{if(e?.detail?.page==='expenses')render()});
- window.addEventListener('treasury:expenses-imported',()=>{if($('expenses')?.classList.contains('active'))render()});
- window.addEventListener('household:family-budget-updated',()=>{if($('expenses')?.classList.contains('active'))render()});
- window.addEventListener('pageshow',()=>{if($('expenses')?.classList.contains('active'))render()});
- window.addEventListener('focus',()=>{if($('expenses')?.classList.contains('active'))render()});
+ window.addEventListener('treasury:pagechange',e=>{if(e?.detail?.page==='expenses')scheduleRender()});
+ window.addEventListener('treasury:expenses-imported',()=>{if($('expenses')?.classList.contains('active'))scheduleRender()});
+ window.addEventListener('household:family-budget-updated',()=>{if($('expenses')?.classList.contains('active'))scheduleRender()});
+ window.addEventListener('pageshow',()=>{if($('expenses')?.classList.contains('active'))scheduleRender()});
+ window.addEventListener('focus',()=>{if($('expenses')?.classList.contains('active'))scheduleRender()});
  if($('expenses')?.classList.contains('active'))render();
 }
-window.householdExpenseUnifiedV148={monthlySurplus,mount,render,calculate,usageBuckets,subgroups,categoryGroups,orderDetailsByUsageDay,rowDetails,fixedReference,seasonalReference,budgetReference,masterNature,loanReference,captureEditContext,restoreEditContext,scopedBuckets,bonusBuckets,getSelection:()=>({cycle,lens,scope,bonusSelection,month,openBucket,openCategory,openSubcategory})};
+window.householdExpenseUnifiedV148={monthlySurplus,mount,render,calculate,usageBuckets,subgroups,categoryGroups,orderDetailsByUsageDay,rowDetails,fixedReference,seasonalReference,budgetReference,masterNature,loanReference,captureEditContext,restoreEditContext,scopedBuckets,bonusBuckets,performanceStats:()=>({...perfStats}),invalidateAggregate:()=>{aggregateCache=null},getSelection:()=>({cycle,lens,scope,bonusSelection,month,openBucket,openCategory,openSubcategory})};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else setTimeout(boot,0);
 })();

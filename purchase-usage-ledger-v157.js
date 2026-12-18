@@ -131,6 +131,8 @@ function seasonalLoan(r,st,history){
 function bankKindWithHistory(r,st,indexProvider){
  const given=bankKind(r);
  if(given!=='expense'||String(r.cashflow_type||'').toUpperCase()!=='UNKNOWN')return given;
+ // Explicit owner classification takes precedence over recipient history.
+ if(r.semantic_manual_override===true)return given;
  const fingerprint=recipientKey(r);
  if(!fingerprint||!st?.cashTransactions)return given;
  // Public call remains compatible with the previous exact search. The hot

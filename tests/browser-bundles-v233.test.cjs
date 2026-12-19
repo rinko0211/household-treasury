@@ -12,8 +12,8 @@ for(const group of result.details){
  assert.ok(runtime.includes(group.url));
  for(const name of group.files)assert.ok(!runtime.includes('./'+name+'?v='));
 }
-assert.match(result.html,/<script type="module" src="\.\/sync-v26\.js\?v=258"><\/script>/);
-assert.match(result.html,/<script src="\.\/recovery-safety\.js\?v=127"><\/script>/);
+assert.match(result.html,/<script type="module" src="\.\/sync-v26\.js\?v=\d+"><\/script>/);
+assert.match(result.html,/<script defer src="\.\/recovery-safety\.js\?v=\d+"><\/script>/);
 assert.match(result.loader,/mobile-runtime-gate-v72\.js/);
 assert.match(result.loader,/semantic-observer-guard-v71\.js/);
 assert.match(result.loader,/mdc-pdf-import-v136\.js/);

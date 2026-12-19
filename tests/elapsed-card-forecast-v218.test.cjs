@@ -14,7 +14,7 @@ assert.ok(reconcSrc.includes('...(model.pending||[])'), 'unsent historical pendi
 assert.ok(reconcSrc.includes('cardEstimateReplacedByStatement'), 'confirmed settlements must replace estimates');
 assert.ok(/\.\/card-cycle-v81\.js\?v=\d+/.test(loader));
 assert.ok(loader.includes('./cashflow-reconciliation-v102.js?v=247'));
-assert.ok(sw.includes('./card-cycle-v81.js?v=248'));
+assert.ok(sw.includes(loader.match(/\.\/card-cycle-v81\.js\?v=\d+/)?.[0]));
 assert.ok(sw.includes('./cashflow-reconciliation-v102.js?v=247'));
 function run({date='2026-11-11',cash=415668,cashAsOf='2026-11-05',
  includePending=true,statementJAL=0,jalEstimate=134620}={}){

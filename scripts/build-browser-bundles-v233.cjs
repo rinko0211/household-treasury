@@ -41,7 +41,7 @@ function transform(){
    const source=g.kind==='html'?html:loader;
    const matches=g.files.map(name=>{
      const pattern=g.kind==='html'
-       ? '<script src="\\./'+quoteRe(name)+'\\?v=\\d+"></script>'
+       ? '<script(?: defer)? src="\\./'+quoteRe(name)+'\\?v=\\d+"></script>'
        : "injectClassic\\('\\./"+quoteRe(name)+"\\?v=\\d+',\\s*'([^']+)'\\);";
      const found=[...source.matchAll(new RegExp(pattern,'g'))];
      assert.equal(found.length,1,'Expected exactly one source reference: '+name);
@@ -69,7 +69,7 @@ function transform(){
    new vm.Script(code,{filename:name});
    assets.set(name,code);
    const first=matches[0],last=matches.at(-1);
-   const replacement=g.kind==='html'?'<script src="'+url+'"></script>':"injectClassic('"+url+"', 'data-household-bundle-"+g.id+"');";
+   const replacement=g.kind==='html'?'<script defer src="'+url+'"></script>':"injectClassic('"+url+"', 'data-household-bundle-"+g.id+"');";
    const output=source.slice(0,first.index)+replacement+source.slice(last.index+last[0].length);
    if(g.kind==='html')html=output;else loader=output;
    details.push({id:g.id,files:g.files,original:g.files.length,requests:1,bytes:Buffer.byteLength(code),url});
@@ -79,8 +79,8 @@ function transform(){
  const loaderAsset='treasury-loader-'+hash(loader)+'.js';
  const loaderUrl='./'+loaderAsset+'?v=233';
  assets.set(loaderAsset,loader);
- assert.match(html,/<script src="\.\/sync-state-sanitizer-v22\.js\?v=\d+"><\/script>/);
- html=html.replace(/<script src="\.\/sync-state-sanitizer-v22\.js\?v=\d+"><\/script>/,'<script src="'+loaderUrl+'"></script>');
+ assert.match(html,/<script(?: defer)? src="\.\/sync-state-sanitizer-v22\.js\?v=\d+"><\/script>/);
+ html=html.replace(/<script(?: defer)? src="\.\/sync-state-sanitizer-v22\.js\?v=\d+"><\/script>/,'<script defer src="'+loaderUrl+'"></script>');
  const newUrls=[...details.map(x=>x.url),loaderUrl];
  // Keep original CORE entries so older tabs and existing caches remain usable.
  assert.match(sw,/const CORE=\[/);

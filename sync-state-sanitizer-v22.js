@@ -152,7 +152,7 @@
   // v88 autosaves closing/baseline fields before v81/v79 can redraw them and repairs d-card baseline defaults.
   injectClassic('./card-settings-stability-v88.js?v=88', 'data-household-card-settings-stability-v88');
   // v226: standard floor versus posted card purchases PLUS explicitly planned annual special buys; never add unposted ordinary fixed costs.
-  injectClassic('./card-baseline-floor-v94.js?v=226', 'data-household-card-baseline-floor-v94');
+  injectClassic('./card-baseline-floor-v94.js?v=269', 'data-household-card-baseline-floor-v94');
   // v97: JAL/DC with a known revolving payoff automatically use full-payment forecasting for spends on/after the projected payoff date.
   injectClassic('./revolving-to-full-v97.js?v=225', 'data-household-revolving-to-full-v97');
   // v102: imported balance_after is the actual current balance. Elapsed plans after the last import stay unverified and affect forecast only.

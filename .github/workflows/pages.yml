@@ -155,9 +155,9 @@ jobs:
           assert.ok(!html.includes('id="monthlyTreasuryTabV142"'),'redundant monthly tab survives');
           assert.ok(html.includes('data-page="expenses"'));
           assert.ok(!html.includes('monthly-treasury-v142.js?v=146'));
-          assert.ok(html.includes('expense-nature-rules-v152.js?v=159'));
+          assert.ok(html.includes(sourceAsset('expense-nature-rules-v152.js',html)));
           assert.ok(html.includes(usageAsset.slice(2)));
-          assert.ok(html.includes('manual-expense-delete-v192.js?v=192'));
+          assert.ok(html.includes(sourceAsset('manual-expense-delete-v192.js',html)));
           assert.ok(html.includes(personalAsset));
           assert.ok(html.includes(expenseAsset));
           assert.ok(html.indexOf('expense-nature-rules-v152.js?v=159') < html.indexOf(usageAsset.slice(2)));
@@ -168,10 +168,10 @@ jobs:
           assert.ok(!html.includes('card-budget-allocation-v170.js'),'Removed recommendation panel must not be mounted');
           assert.ok(sw.includes(sourceAsset('ui-modern-v169.css',html)));
           assert.ok(html.includes(loaderAsset));
-          assert.ok(sw.includes('./fixed-master-unified-v43.js?v=171'));
-          assert.ok(sw.includes('./card-settings-unified-v77.js?v=171'));
-          assert.ok(loader.includes('fixed-master-unified-v43.js?v=171'));
-          assert.ok(loader.includes('card-settings-unified-v77.js?v=171'));
+          assert.ok(sw.includes(sourceAsset('fixed-master-unified-v43.js',loader)));
+          assert.ok(sw.includes(sourceAsset('card-settings-unified-v77.js',loader)));
+          assert.ok(loader.includes(sourceAsset('fixed-master-unified-v43.js',loader)));
+          assert.ok(loader.includes(sourceAsset('card-settings-unified-v77.js',loader)));
 
           assert.ok(!sw.includes('card-budget-allocation-v170.js'),'Removed recommendation panel must not be cached');
           assert.ok(!html.includes('expenseTabRootV129'));
@@ -198,8 +198,8 @@ jobs:
           assert.ok(fs.readFileSync('semantic-ui-v48.js','utf8').includes('直前の保存を処理中です'));
           assert.ok(fs.readFileSync('app.js','utf8').includes('state=previous'));
           assert.ok(fs.readFileSync('semantic-ui-v48.js','utf8').includes('assertCashExpenseSaved'));
-          assert.ok(loader.includes('semantic-observer-guard-v71.js?v=185'));
-          assert.ok(sw.includes('./semantic-observer-guard-v71.js?v=185'));
+          assert.ok(loader.includes(sourceAsset('semantic-observer-guard-v71.js',loader)));
+          assert.ok(sw.includes(sourceAsset('semantic-observer-guard-v71.js',loader)));
           assert.ok(fs.readFileSync('app.js','utf8').includes('cash-expense-id:'));
           assert.ok(fs.readFileSync('family/index.html','utf8').includes('publishedTimeV183'));
           assert.ok(fs.readFileSync('family/family.js','utf8').includes('published_at'));
@@ -209,12 +209,12 @@ jobs:
           assert.ok(sw.includes(cardCashAsset));
           assert.ok(sw.includes(cycleAsset));
           sourceAsset('card-forecast-v49.js',loader); // same release contract as card-cycle; no stale version pin
-          assert.ok(sw.includes('./cash-expense-analytics-v106.js?v=178'));
-          assert.ok(html.includes('cycle-audit-reconciliation-v153.js?v=161'));
-          assert.ok(html.includes('payment-reclass-patch-v159.js?v=161'));
+          assert.ok(sw.includes(sourceAsset('cash-expense-analytics-v106.js',loader)));
+          assert.ok(html.includes(sourceAsset('cycle-audit-reconciliation-v153.js',html)));
+          assert.ok(html.includes(sourceAsset('payment-reclass-patch-v159.js',html)));
           assert.ok(html.includes(familyAsset));
           assert.ok(sw.includes(familyAsset));
-          assert.ok(sw.includes('./settings-ux-v45.js?v=180'));
+          assert.ok(sw.includes(sourceAsset('settings-ux-v45.js',loader)));
           assert.ok(sw.includes(sourceAsset('ui-modern-v169.css',html)));
           assert.ok(fs.readFileSync('settings-ux-v45.js','utf8').includes('treasuryHeaderActionsV180'));
           assert.ok(fs.readFileSync('family-share-owner-v160.js','utf8').includes('movePublishToHeader'));
@@ -238,12 +238,12 @@ jobs:
           assert.ok(fs.existsSync('family/family.css'));
           assert.ok(fs.existsSync('supabase/functions/family-variable-share/index.ts'));
 
-          assert.ok(sw.includes('./payment-reclass-patch-v159.js?v=161'));
-          assert.ok(html.includes('repair-import-unified-v161.js?v=161'));
-          assert.ok(sw.includes('./repair-import-unified-v161.js?v=161'));
+          assert.ok(sw.includes(sourceAsset('payment-reclass-patch-v159.js',html)));
+          assert.ok(html.includes(sourceAsset('repair-import-unified-v161.js',html)));
+          assert.ok(sw.includes(sourceAsset('repair-import-unified-v161.js',html)));
           assert.ok(!loader.includes("injectClassic('./expense-tab-v130.js"), 'old expense renderer was not retired');
           assert.ok(!sw.includes('./expense-tab-v130.js?v=130'), 'old expense renderer remains precached');
-          assert.ok(loader.includes('cash-expense-analytics-v106.js?v=178'));
+          assert.ok(loader.includes(sourceAsset('cash-expense-analytics-v106.js',loader)));
           assert.ok(loader.includes(editorAsset));
           assert.ok(!html.includes('<script src="'+editorAsset+'"'), 'duplicate legacy editor loader');
           assert.ok(audit.includes('planPatch')&&audit.includes('reallocateResidual'));
@@ -251,7 +251,7 @@ jobs:
           assert.ok(audit.includes('guardIsOld'));
           assert.ok(audit.includes('verifySameBankSettlement'));
           assert.ok(loader.includes(cycleAsset));
-          assert.ok(html.includes('verified-correction-patch-v149.js?v=161'));
+          assert.ok(html.includes(sourceAsset('verified-correction-patch-v149.js',html)));
           assert.ok(correction.includes('treasuryRecoverySnapshot')&&correction.includes('replaceTreasuryState'));
           for(const path of [
             loaderAsset.slice(2),
@@ -267,11 +267,11 @@ jobs:
             treasuryAsset.slice(2),
             sourceAsset('mdc-pdf-delta-v144.js',loader).slice(2)
           ])assert.ok(sw.includes('./'+path),'PWA cache missing '+path);
-          assert.ok(sw.includes('./mdc-cross-source-reconcile-v166.js?v=192'));
-          assert.ok(loader.includes('mdc-cross-source-reconcile-v166.js?v=192'));
+          assert.ok(sw.includes(sourceAsset('mdc-cross-source-reconcile-v166.js',loader)));
+          assert.ok(loader.includes(sourceAsset('mdc-cross-source-reconcile-v166.js',loader)));
           assert.ok(sw.includes(sourceAsset('mdc-pdf-import-v136.js',loader)));
-          assert.ok(loader.includes('structured-expense-import-v168.js?v=192'));
-          assert.ok(sw.includes('./structured-expense-import-v168.js?v=192'));
+          assert.ok(loader.includes(sourceAsset('structured-expense-import-v168.js',loader)));
+          assert.ok(sw.includes(sourceAsset('structured-expense-import-v168.js',loader)));
           assert.ok(fs.readFileSync('mdc-pdf-delta-v144.js','utf8').includes('receiptAbsorbed'));
           assert.ok(fs.readFileSync('structured-expense-import-v168.js','utf8').includes('payment_method'));
 

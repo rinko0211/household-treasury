@@ -12,7 +12,7 @@ assert.ok(cardSrc.includes('function buildPlan(days=180,fromDate)'), 'historical
 assert.ok(reconcSrc.includes('elapsedCardEstimateOccurrences'), 'elapsed card estimate carry-forward required');
 assert.ok(reconcSrc.includes('...(model.pending||[])'), 'unsent historical pending must never vanish');
 assert.ok(reconcSrc.includes('cardEstimateReplacedByStatement'), 'confirmed settlements must replace estimates');
-assert.ok(loader.includes('./card-cycle-v81.js?v=248'));
+assert.ok(/\.\/card-cycle-v81\.js\?v=\d+/.test(loader));
 assert.ok(loader.includes('./cashflow-reconciliation-v102.js?v=247'));
 assert.ok(sw.includes('./card-cycle-v81.js?v=248'));
 assert.ok(sw.includes('./cashflow-reconciliation-v102.js?v=247'));

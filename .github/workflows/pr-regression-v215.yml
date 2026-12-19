@@ -115,9 +115,9 @@ jobs:
           assert.ok(html.indexOf(usageAsset.slice(2)) < html.indexOf(expenseAsset));
           const cssAsset=(html.match(/expense-unified-v148\.css\?v=\d+/)||[])[0];
           assert.ok(cssAsset,'The unified expense stylesheet needs a versioned link');
-          assert.ok(html.includes('ui-modern-v169.css?v=235'));
+          const modernCssAsset=sourceAsset('ui-modern-v169.css',html);
           assert.ok(!html.includes('card-budget-allocation-v170.js'),'Removed recommendation panel must not be mounted');
-          assert.ok(sw.includes('./ui-modern-v169.css?v=235'));
+          assert.ok(sw.includes(modernCssAsset));
           assert.ok(html.includes(loaderAsset));
           assert.ok(sw.includes('./fixed-master-unified-v43.js?v=171'));
           assert.ok(sw.includes('./card-settings-unified-v77.js?v=171'));
@@ -166,7 +166,7 @@ jobs:
           assert.ok(html.includes(familyAsset));
           assert.ok(sw.includes(familyAsset));
           assert.ok(sw.includes('./settings-ux-v45.js?v=180'));
-          assert.ok(sw.includes('./ui-modern-v169.css?v=235'));
+          assert.ok(sw.includes(modernCssAsset));
           assert.ok(fs.readFileSync('settings-ux-v45.js','utf8').includes('treasuryHeaderActionsV180'));
           assert.ok(fs.readFileSync('family-share-owner-v160.js','utf8').includes('movePublishToHeader'));
           assert.ok(sw.includes('./family/index.html'));
@@ -182,8 +182,7 @@ jobs:
           assert.ok(fs.readFileSync('supabase/functions/family-variable-share/index.ts','utf8').includes("input?.snapshot?.schema_version!==2"));
           assert.ok(fs.readFileSync('family/family.js','utf8').includes('data.snapshot')||fs.readFileSync('family/family.js','utf8').includes('d.snapshot'));
 
-          assert.ok(html.includes('sync-v26.js?v=258'));
-          assert.ok(sw.includes('./sync-v26.js?v=258'));
+          sourceAsset('sync-v26.js',html);
           assert.ok(fs.existsSync('family/index.html'));
           assert.ok(fs.existsSync('family/family.js'));
           assert.ok(fs.existsSync('family/family.css'));

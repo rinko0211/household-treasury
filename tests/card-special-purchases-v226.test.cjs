@@ -74,6 +74,10 @@ st.cardCashflowOverrides.push({key:'ESTIMATE|JALDC系|2027-02',kind:'ESTIMATE',c
 assert.equal(row('2027-02').amount,-670000,'A correction below posted and planned exposure cannot hide that exposure');
 st.cardCashflowOverrides[st.cardCashflowOverrides.length-1].amount=730000;
 assert.equal(row('2027-02').amount,-730000,'A full-bill override already including special expenses must not add them twice');
+const normalizedOverride=win.householdCardBaselineFloorV94.normalizeRows([row('2027-02')]);
+assert.equal(normalizedOverride[0].amount,-730000,'Display normalization keeps the inclusive bill');
+assert.equal(win.householdCardBaselineFloorV94.normalizeRows(normalizedOverride)[0].amount,-730000,
+ 'Repeated display normalization does not add special purchases again');
 st.cardSettlements.push({card:'JAL/DC系',due_date:'2027-02-10',amount:601234});
 assert.equal(row('2027-02'),undefined,'settled bill takes precedence over estimate');
 assert.equal(api.baselinePreview(5).find(x=>x.card==='JAL/DC系').months.find(m=>m.ym==='2027-02').amount,601234);

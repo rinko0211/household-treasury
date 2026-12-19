@@ -31,7 +31,7 @@ const cache={
   async addAll(){},
 };
 const scope={
-  self:{addEventListener:(type,fn)=>{handlers[type]=fn},skipWaiting:async()=>{},clients:{claim:async()=>{}}},
+  self:{registration:{scope:'https://example.com/'},addEventListener:(type,fn)=>{handlers[type]=fn},skipWaiting:async()=>{},clients:{claim:async()=>{}}},
   caches:{open:async()=>cache,keys:async()=>[],delete:async()=>true},
   fetch:async()=>{requests++;return new Response('network')},
   location:{origin:'https://example.com'},

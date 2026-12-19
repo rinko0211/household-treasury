@@ -71,7 +71,7 @@ assert.equal(row('2027-02').amount,-670000,'the actual appliance purchase replac
 assert.equal(row('2027-02').scheduled_fixed_total,300000);
 assert.ok(!api.plannedSpecialForHorizon(120).some(x=>x.name==='洗濯機'));
 st.cardCashflowOverrides.push({key:'ESTIMATE|JALDC系|2027-02',kind:'ESTIMATE',card:'JAL/DC系',billing_month:'2027-02',amount:250000});
-assert.equal(row('2027-02').amount,-670000,'manual month correction cannot cap a real-plus-planned bill');
+assert.equal(row('2027-02').amount,-250000,'Explicit full-bill correction includes planned special costs and must not add them again');
 st.cardCashflowOverrides[st.cardCashflowOverrides.length-1].amount=730000;
 assert.equal(row('2027-02').amount,-730000,'A full-bill override already including special expenses must not add them twice');
 st.cardSettlements.push({card:'JAL/DC系',due_date:'2027-02-10',amount:601234});

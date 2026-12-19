@@ -62,7 +62,13 @@
       if(!/^\d{4}-\d{2}$/.test(ym)){out.push(r);continue;}
       if(meaningfulActual(st,c.name,ym))continue;
       const override=manualOverride(st,c.name,ym);
-      const amount=floorAmount(c,r,override?Math.max(0,Number(override.amount)||0):baselineOf(c));
+      const planned=scheduledSpecialComponents(r).reduce((a,x)=>a+Math.abs(Number(x?.amount)||0),0);
+      const known=Math.max(0,knownComponents(r)-planned);
+      const exposure=floorAmount(c,r);
+      // Monthly corrections include special purchases; they are not an
+      // ordinary-only baseline to which those purchases can be added again.
+      const amount=override?Math.max(known,Math.max(0,Number(override.amount)||0),
+        planned+Math.max(0,Number(r.posted_special_total)||0)>0?exposure:0):exposure;
       const special=scheduledSpecialComponents(r);
       r.scheduled_fixed_total=special.reduce((a,x)=>a+Math.abs(Number(x?.amount)||0),0);
       r.planned_special_total=r.scheduled_fixed_total;

@@ -14,7 +14,7 @@ active='dashboard';for(const fn of events['treasury:pagechange'])fn({detail:{pag
 active='cashflow';for(const fn of events['treasury:pagechange'])fn({detail:{page:active}});assert.equal(heavyCalls,2);
 active='settings';context.render();assert.equal(heavyCalls,2);
 const handlers={},deleted=[],copied=[],network=[];
-const oldName='household-treasury-v230-salary-rollforward-family-color';
+const oldName=fs.readFileSync('sw.js','utf8').match(/const LEGACY_CACHE="([^"]+)"/)[1];
 const newName=fs.readFileSync('sw.js','utf8').match(/const CACHE="([^"]+)"/)[1];
 const scope='https://example.test/app/';
 const oldAsset=scope+'expense-nature-rules-v152.js?v=159';

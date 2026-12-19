@@ -155,7 +155,9 @@
         // scheduled annual SPECIAL buys are incremental planned exposure.
         // A monthly correction may raise the floor but cannot cap usage.
         const postedSpecial=purchases.filter(p=>(scheduled.get(ym)||[]).some(s=>linkedToMaster(p,s.master))||String(p.spending_class||p.expense_scope||p.ordinary_or_special||'').toUpperCase()==='SPECIAL'||/^\d{4}-(WINTER|SPRING)$/.test(String(p.bonus_period_v241||''))).reduce((a,p)=>a+purchaseAmount(p),0);
-        let amount=Math.max(known-postedSpecial,o?Math.max(0,Number(o.amount)||0):base)+postedSpecial+scheduledTotal;if(amount<=0)continue;
+        const projectedTotal=Math.max(known-postedSpecial,base)+postedSpecial+scheduledTotal;
+        // Monthly overrides represent the entire bill, not an ordinary-only baseline.
+        let amount=Math.max(projectedTotal,o?Math.max(0,Number(o.amount)||0):0);if(amount<=0)continue;
         rows.push({id:`card-estimate:v81:${norm(card.name)}:${ym}`,date:o?.date||defaultDate,name:`${card.name} 見込請求`,amount:-amount,type:'CARD_ESTIMATE',source:'card_estimate_v81',generated:true,record_kind:'FORECAST_EVENT',economic_type:'TRANSFER',estimated:true,card:card.name,billing_month:ym,known_purchase_total:known,scheduled_fixed_total:scheduledTotal,planned_special_total:scheduledTotal,posted_special_total:postedSpecial,component_count:purchases.length+sched.length,components:{purchases:purchases.map(p=>({name:p.merchant_raw||'カード利用',amount:purchaseAmount(p)})),scheduled:sched.map(s=>({name:s.master.name||'特別費予定',amount:s.amount,spend_date:s.spendDate,payment_date:s.payDate,master_id:s.master.id,planned_type:'SPECIAL'}))},baseline_amount:useBaseline?base:0,forecast_method:o?'MANUAL_OVERRIDE':exactD?'D_CARD_STANDARD_EXACT_V91':useBaseline?'BASELINE_CYCLE_V81':'COMPONENTS_CYCLE_V81',baseline_floor_applied:useBaseline&&!o&&!exactD&&amount===base,baseline_exact_applied_v91:exactD&&!o,card_cashflow_override:!!o,card_cashflow_override_id:o?.id||null,closing_day:closingDayValue(card),settlement_day:settleDay});
       }
     }

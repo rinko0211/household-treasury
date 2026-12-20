@@ -87,7 +87,7 @@
   // v36 annual-reserve UI retired in v65. v48/v59 are canonical; v65 preserves the paid action there.
   injectClassic('./future-planner-v37.js?v=37', 'data-household-future-planner-v37');
   injectClassic('./forecast-v38.js?v=273', 'data-household-forecast-v38');
-  injectClassic('./dashboard-v39.js?v=283', 'data-household-dashboard-v39');
+  injectClassic('./dashboard-v39.js?v=284', 'data-household-dashboard-v39');
   // v40 review center retired in v65. Semantic v47/v48 own review rules and review UI.
   injectClassic('./cashflow-integration-v41.js?v=273', 'data-household-cashflow-integration-v41');
   injectClassic('./payment-routing-v42.js?v=42', 'data-household-payment-routing-v42');

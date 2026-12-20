@@ -95,7 +95,7 @@
     vals.push(model.reserve);
     let rawMin=Math.min(...vals),rawMax=Math.max(...vals),span=Math.max(1,rawMax-rawMin);
     const pad=Math.max(span*.10,5000),minV=Math.max(0,rawMin-pad),maxV=rawMax+pad;
-    const W=680,H=510,L=104,R=24,T=26,B=62,pw=W-L-R,ph=H-T-B;
+    const W=420,H=510,L=86,R=18,T=24,B=54,pw=W-L-R,ph=H-T-B;
     const maxI=Math.max(1,pts.at(-1)?.index||1);
     const x=i=>L+(Number(i)/maxI)*pw;
     const y=v=>T+((maxV-Number(v))/Math.max(1,maxV-minV))*ph;
@@ -104,7 +104,7 @@
     const grid=[];
     for(let i=0;i<=4;i++){
       const yy=T+ph*i/4,val=maxV-(maxV-minV)*i/4;
-      grid.push(`<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="#2b3b5d"/><text x="${L-8}" y="${yy+4}" fill="#9fb0cc" font-size="17" text-anchor="end">${fmtShort(val)}</text>`);
+      grid.push(`<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="#2b3b5d"/><text x="${L-8}" y="${yy+4}" fill="#9fb0cc" font-size="14" text-anchor="end">${fmtShort(val)}</text>`);
     }
     const reserveY=y(model.reserve);
     const circles=pts.length<=35?pts.map(p=>`<circle cx="${x(p.index)}" cy="${y(p.baseline)}" r="3.2" fill="#7dd3fc" opacity=".9"/>`).join(''):'';
@@ -113,13 +113,13 @@
       <svg id="cashflowChartSvgV21" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;touch-action:none;min-height:400px" aria-label="資金繰り予測グラフ">
         ${grid.join('')}
         <line x1="${L}" y1="${reserveY}" x2="${W-R}" y2="${reserveY}" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="7 6" opacity=".9"/>
-        <text x="${W-R}" y="${reserveY-6}" fill="#fbbf24" font-size="11" text-anchor="end">安全資金 ${fmtShort(model.reserve)}</text>
+        <text x="${W-R}" y="${reserveY-6}" fill="#fbbf24" font-size="15" text-anchor="end">安全資金 ${fmtShort(model.reserve)}</text>
         <path d="${path}" fill="none" stroke="#7dd3fc" stroke-width="3.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
         <path d="${soloPath}" fill="none" stroke="#4ade80" stroke-width="3.5" stroke-dasharray="10 5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
         <path d="${insuredPath}" fill="none" stroke="#e879f9" stroke-width="4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
         ${circles}
-        <text x="${L}" y="${H-15}" fill="#9fb0cc" font-size="11">現在 · ${start.date}</text>
-        <text x="${W-R}" y="${H-15}" fill="#9fb0cc" font-size="11" text-anchor="end">#${end.index} · ${end.date}</text>
+        <text x="${L}" y="${H-15}" fill="#9fb0cc" font-size="14">現在 · ${start.date}</text>
+        <text x="${W-R}" y="${H-15}" fill="#9fb0cc" font-size="14" text-anchor="end">#${end.index} · ${end.date}</text>
         <line id="cashflowCrossV21" x1="0" y1="${T}" x2="0" y2="${H-B}" stroke="#eef4ff" stroke-width="1" opacity="0"/>
         <circle id="cashflowDotV21" cx="0" cy="0" r="4.5" fill="#eef4ff" opacity="0"/>
         <rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="transparent"/>

@@ -178,17 +178,9 @@
       @media(max-width:650px){#accountTrackerV83 .v83-account-grid{grid-template-columns:1fr}}
     `;document.head.appendChild(s);
   }
-  function ensureDashboard(){
-    const root=$('dashboardPlanningV79')||document.querySelector('#dashboard .grid');if(!root)return null;
-    let card=$('accountTrackerV83');if(card)return card;
-    ensureStyle();card=document.createElement('div');card.id='accountTrackerV83';card.className='card full';
-    const old=$('dashboardBankV81'); if(old)old.style.display='none';
-    card.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><div><div class="title">資産・口座残高 <span class="tag">v83</span></div><div class="tiny">銀行残高と証券の預り金を口座別に追跡し、予定した資金移動を将来残高へ反映します。</div></div><div class="controls"><select id="accountHorizonV83"><option value="30">30日後</option><option value="60">60日後</option><option value="90" selected>90日後</option><option value="180">6か月後</option></select><button type="button" class="btn secondary" id="addAccountV83">＋口座</button><button type="button" class="btn" id="addTransferV83">↔ 資金移動</button></div></div><div id="accountRowsV83" class="v83-account-grid"></div><div style="margin-top:14px"><div class="title" style="font-size:15px">資金移動予定</div><div id="accountTransfersRowsV83"></div></div>`;
-    const bank=$('dashboardBankV81');if(bank)bank.after(card);else root.prepend(card);
-    $('accountHorizonV83').onchange=()=>renderDashboard();$('addAccountV83').onclick=()=>openAccount();$('addTransferV83').onclick=()=>openTransfer();
-    card.addEventListener('click',e=>{const bal=e.target.closest?.('[data-v83-account]'),edit=e.target.closest?.('[data-v83-transfer-edit]'),del=e.target.closest?.('[data-v83-transfer-del]');if(bal)openAccount(bal.dataset.v83Account);if(edit)openTransfer(edit.dataset.v83TransferEdit);if(del)deleteTransfer(del.dataset.v83TransferDel)});
-    return card;
-  }
+  // v83 account dashboard retired. Keep transfer model, persistence and
+  // dedicated transfer editor used by cashflow and other modules.
+  function ensureDashboard(){return null}
   function ensureCashflowButton(){
     const mobile=$('mobileAddFutureV70'); if(mobile&&!$('mobileAddTransferV83')){const b=document.createElement('button');b.id='mobileAddTransferV83';b.type='button';b.className='btn secondary';b.style.width='100%';b.style.margin='4px 0 8px';b.textContent='↔ 資金移動を追加';b.onclick=e=>{e.preventDefault();e.stopPropagation();openTransfer()};mobile.after(b)}
     const desktop=$('futureAddV37'); if(desktop&&!$('desktopAddTransferV83')){const b=document.createElement('button');b.id='desktopAddTransferV83';b.type='button';b.className='btn secondary';b.textContent='↔ 資金移動';b.onclick=e=>{e.preventDefault();e.stopPropagation();openTransfer()};desktop.after(b)}

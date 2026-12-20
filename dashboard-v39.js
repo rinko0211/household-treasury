@@ -11,7 +11,24 @@
   }
   function renderDashboard(){
     if(!$('dashboard')?.classList?.contains('active'))return;
-    if(ensureUi())window.householdPlanningUiV79?.renderDashboard79?.();
+    if(!ensureUi())return;
+    window.householdPlanningUiV79?.renderDashboard79?.();
+    // Phase 8 is limited to the two requested panels. Keep DOM nodes and
+    // handlers intact; only hide legacy panels injected by other modules.
+    const phaseGrid=$(CARD_ID)?.querySelector('.grid');
+    const planning=$('dashboardPlanningV79');
+    if(phaseGrid&&planning){
+      for(const node of [...phaseGrid.children]){
+        if(node===planning)continue;
+        node.hidden=true;
+        node.style.setProperty('display','none','important');
+      }
+      for(const node of [...planning.children]){
+        const keep=!!(node.querySelector('#dashAnnualV79')||node.querySelector('#dashFlowV79'));
+        node.hidden=!keep;
+        if(!keep)node.style.setProperty('display','none','important');
+      }
+    }
   }
   function boot(){
     renderDashboard();

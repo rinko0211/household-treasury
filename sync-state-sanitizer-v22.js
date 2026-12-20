@@ -103,7 +103,7 @@
   injectClassic('./semantic-observer-guard-v71.js?v=185', 'data-household-semantic-observer-guard-v71');
   injectClassic('./cash-card-reclass-v178.js?v=193', 'data-household-cash-card-reclass-v178');
   injectClassic('./card-cash-reclass-v179.js?v=193', 'data-household-card-cash-reclass-v179');
-  injectClassic('./semantic-ui-v48.js?v=273', 'data-household-semantic-ui-v48');
+  injectClassic('./semantic-ui-v48.js?v=274', 'data-household-semantic-ui-v48');
   injectClassic('./semantic-review-stability-v76.js?v=76', 'data-household-semantic-review-stability-v76');
   injectClassic('./card-identity-v51.js?v=51', 'data-household-card-identity-v51');
   injectClassic('./card-forecast-v49.js?v=226', 'data-household-card-forecast-v49');
@@ -186,6 +186,6 @@
   injectClassic('./wife-personal-reference-v205.js?v=205','data-household-wife-reference-v205');
   // v229: show newly imported transactions and reuse exactly the same 支出 editor.
   // Keep last so that every provider's importOne wrapper is already installed.
-  injectClassic('./import-postedit-v229.js?v=273','data-household-import-postedit-v229');
+  injectClassic('./import-postedit-v229.js?v=274','data-household-import-postedit-v229');
   // v92/v93 exact d-card overlay retired in v94.
 })();

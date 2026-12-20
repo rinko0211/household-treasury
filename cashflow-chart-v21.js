@@ -70,7 +70,7 @@
         <span class="tiny">手当は2027年2月の給与支給日から毎月累積。保険金は1回だけ加算（既存予定は二重計上しません）。</span>
       </div>
       <div class="tiny" id="cashflowScenarioLegendV274" style="margin-top:6px"><b style="color:#7dd3fc">━━ 現状（保険金・手当なし）</b>　<b style="color:#4ade80">┅┅ 単身赴任手当（毎月累積）</b>　<b style="color:#e879f9">━━ 単身赴任手当＋保険金（1回）</b></div>
-      <div id="cashflowChartPlotV21" style="position:relative;min-height:270px;margin-top:8px"></div>
+      <div id="cashflowChartPlotV21" style="position:relative;min-height:440px;margin-top:8px"></div>
       <div id="cashflowChartStatsV21" class="form" style="margin-top:10px"></div>
       <div class="tiny" style="margin-top:8px">横軸は予定イベント順です。同日に複数予定があっても1イベントずつ横へ進みます。点をタップすると日付・内容・増減額・イベント後残高を確認できます。</div>`;
     const horizon=document.getElementById('forecastHorizon');
@@ -90,7 +90,7 @@
   function renderStats(model){
     const box=document.getElementById('cashflowChartStatsV21');if(!box)return;
     const last=model.points.at(-1),reserve=model.reserve,margin=Number(model.f.low)-reserve;
-    const item=(label,value,sub='',klass='')=>`<div><span class="muted">${label}</span><b class="${klass}" style="display:block;font-size:20px;margin-top:5px">${value}</b>${sub?`<div class="tiny">${sub}</div>`:''}</div>`;
+    const item=(label,value,sub='',klass='')=>`<div><span class="muted">${label}</span><b class="${klass}" style="display:block;font-size:22px;margin-top:5px">${value}</b>${sub?`<div class="tiny">${sub}</div>`:''}</div>`;
     box.innerHTML=[
       item('予測開始残高',fmtYen(model.current)),
       item(`${model.horizon}日後`,fmtYen(last?.balance??model.current),last?.date||''),
@@ -108,7 +108,7 @@
     vals.push(model.reserve);
     let rawMin=Math.min(...vals),rawMax=Math.max(...vals),span=Math.max(1,rawMax-rawMin);
     const pad=Math.max(span*.10,5000),minV=Math.max(0,rawMin-pad),maxV=rawMax+pad;
-    const W=1000,H=315,L=78,R=20,T=18,B=50,pw=W-L-R,ph=H-T-B;
+    const W=680,H=510,L=104,R=24,T=26,B=62,pw=W-L-R,ph=H-T-B;
     const maxI=Math.max(1,pts.at(-1)?.index||1);
     const x=i=>L+(Number(i)/maxI)*pw;
     const y=v=>T+((maxV-Number(v))/Math.max(1,maxV-minV))*ph;
@@ -117,13 +117,13 @@
     const grid=[];
     for(let i=0;i<=4;i++){
       const yy=T+ph*i/4,val=maxV-(maxV-minV)*i/4;
-      grid.push(`<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="#2b3b5d"/><text x="${L-8}" y="${yy+4}" fill="#9fb0cc" font-size="11" text-anchor="end">${fmtShort(val)}</text>`);
+      grid.push(`<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="#2b3b5d"/><text x="${L-8}" y="${yy+4}" fill="#9fb0cc" font-size="17" text-anchor="end">${fmtShort(val)}</text>`);
     }
     const reserveY=y(model.reserve);
     const circles=pts.length<=35?pts.map(p=>`<circle cx="${x(p.index)}" cy="${y(p.baseline)}" r="3.2" fill="#7dd3fc" opacity=".9"/>`).join(''):'';
     const start=pts[0],end=pts.at(-1);
     host.innerHTML=`
-      <svg id="cashflowChartSvgV21" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;touch-action:none" aria-label="資金繰り予測グラフ">
+      <svg id="cashflowChartSvgV21" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;touch-action:none;min-height:400px" aria-label="資金繰り予測グラフ">
         ${grid.join('')}
         <line x1="${L}" y1="${reserveY}" x2="${W-R}" y2="${reserveY}" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="7 6" opacity=".9"/>
         <text x="${W-R}" y="${reserveY-6}" fill="#fbbf24" font-size="11" text-anchor="end">安全資金 ${fmtShort(model.reserve)}</text>

@@ -22,9 +22,9 @@
       Math.abs(Number(e.amount)-insurance())<=1000);
   }
   function allowanceMonths(date,model){
-    if(!date||date<'2027-02-18')return 0;
-    const [y,m,d]=String(date).split('-').map(Number);
     const payday=Math.min(28,Math.max(1,Number(model.salaryDay)||18));
+    if(!date||date<('2027-02-'+String(payday).padStart(2,'0')))return 0;
+    const [y,m,d]=String(date).split('-').map(Number);
     return Math.max(0,(y-2027)*12+(m-2)+1-(d<payday?1:0));
   }
   function scenarioRows(model){
@@ -146,7 +146,7 @@
       const xx=x(p.index),yy=y(p.baseline);
       cross.setAttribute('x1',xx);cross.setAttribute('x2',xx);cross.setAttribute('opacity','1');dot.setAttribute('cx',xx);dot.setAttribute('cy',yy);dot.setAttribute('opacity','1');
       const change=p.index===0?'<span class="muted">開始点</span>':`${p.amount>=0?'<span class="good">':'<span class="bad">'}${fmtSigned(p.amount)}</span>`;
-      tip.innerHTML=`<b>${esc21(p.date)} · ${p.index===0?'現在':`イベント #${p.index}`}</b><div style="margin-top:5px">${esc21(p.name)} · ${change}</div>${p.type&&p.index!==0?`<div class="tiny" style="margin-top:3px">${esc21(p.type)}</div>`:''}<div style="display:flex;justify-content:space-between;gap:16px;margin-top:7px"><span>現状</span><b>${fmtYen(p.baseline)}</b></div><div class="tiny" style="margin-top:5px">単身赴任のみ：${fmtYen(p.solo)}<br>単身赴任＋保険金：${fmtYen(p.withInsurance)}</div>`;
+      tip.innerHTML=`<b>${esc21(p.date)} · ${p.index===0?'現在':`イベント #${p.index}`}</b><div style="margin-top:5px">${esc21(p.name)} · ${change}</div>${p.type&&p.index!==0?`<div class="tiny" style="margin-top:3px">${esc21(p.type)}</div>`:''}<div style="display:flex;justify-content:space-between;gap:16px;margin-top:7px"><span>現状</span><b>${fmtYen(p.baseline)}</b></div><div style="margin-top:7px;color:#7dd3fc">━━ 現状：${fmtYen(p.baseline)}</div><div style="color:#4ade80">┅┅ 手当のみ：${fmtYen(p.solo)}（${p.paidMonths}か月分・累計${fmtYen(p.allowanceTotal)}）</div><div style="color:#e879f9">━━ 手当＋保険金：${fmtYen(p.withInsurance)}（保険金累計${fmtYen(p.insuranceAdded)}）</div>`;
       tip.classList.remove('hidden');
       const hr=host.getBoundingClientRect(),screenX=xx/W*hr.width;tip.style.left=`${Math.min(Math.max(4,screenX+8),Math.max(4,hr.width-320))}px`;tip.style.top='8px';
     };

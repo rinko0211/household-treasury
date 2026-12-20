@@ -436,19 +436,24 @@ function render(){
  const ordinary=usage.ordinary-(personal?.matchedOrdinary||0)-allocatedNormal;
  const total=all.reduce((v,g)=>v+g.amount,0);
  const normalSummary=economic&&!specialView;
- const rawSalaryBasis=st.settings?.expenseSalaryBasisByMonth?.[month];
- // The 2026-12-18..2027-01-17 payroll cycle is keyed as 2027-01.
- // The special 575,000-yen budget basis must override historical saved values.
  const periodForBasis=(()=>{try{return ul.period(st,month,cycle)}catch{return null}})();
  const december2026Basis=normalSummary&&(
-   (cycle==='payday'&&periodForBasis?.start==='2026-12-18')||
+   (cycle==='payday'&&(periodForBasis?.start==='2026-12-18'||month==='2027-01'))||
    (cycle==='calendar'&&month==='2026-12')
  );
- const salaryBasis=december2026Basis?575000:
-   normalSummary&&Number.isSafeInteger(rawSalaryBasis)&&rawSalaryBasis>=0?rawSalaryBasis:null;
+ // A normal salary is a budget baseline, not an actual bank deposit.
+ // The one-time December override remains 575,000 yen until the user
+ // explicitly sets a per-month baseline.
+ const savedBasis=Number(st.settings?.expenseSalaryBasisByMonth?.[month]);
+ const masterSalary=Number(st.settings?.salary);
+ const explicitBasis=Number.isFinite(savedBasis)&&savedBasis>0?savedBasis:null;
+ const masterBasis=Number.isFinite(masterSalary)&&masterSalary>0?masterSalary:null;
+ const salaryBasis=normalSummary?(explicitBasis??(december2026Basis?575000:masterBasis)):null;
  const salaryActual=normalSummary?usage.byKind.income.filter(row=>row.incomeKind==='salary').reduce((sum,row)=>sum+n(row.amount),0):0;
  const reportedIncome=economic?(specialView?usage.byKind.income.filter(x=>x.bonusPeriod===bonusSelection).reduce((v,x)=>v+n(x.amount),0):n(usage.income)-n(usage.bonusIncome)):usage.income;
- const income=december2026Basis?575000:(salaryBasis===null?reportedIncome:reportedIncome-salaryActual+salaryBasis);
+ // The ordinary-income view must never show a bonus or special receipt
+ // as recurring salary. Use the selected budget baseline directly.
+ const income=normalSummary&&salaryBasis!==null?salaryBasis:reportedIncome;
  const visibleRow=x=>specialView?x.bonusPeriod===bonusSelection:!x.bonusPeriod;
  const visibleFlags=economic?usage.flags.filter(visibleRow):[];
  const difference=income-total,ratio=income>0?(economic&&!specialView?scopedBuckets(all,false).reduce((v,g)=>v+g.amount,0):total)*100/income:null;

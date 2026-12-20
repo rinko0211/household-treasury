@@ -59,3 +59,45 @@ console.log('BROWSER_BUNDLE_REGRESSION_V233_PASS',result.before,result.after);
  await request(scope+'index.html','navigate');assert.equal(network.length,2);
  console.log('BUNDLE_CACHE_UPGRADE_V234_PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// The explicit update link also works while a previous worker serves its
+// cached shell for the usual root URL. Keep user storage out of this flow.
+(async()=>{
+ const refresh=fs.readFileSync('refresh.html','utf8');
+ const link=refresh.match(/id="latest" href="([^"]+)"/)?.[1];
+ assert.match(link,/^\.\/%69ndex\.html\?fresh=\d+$/);
+ const build=link.split('=').at(-1);
+ assert.ok(result.html.includes('name="treasury-build" content="'+build+'"'));
+ const script=refresh.match(/<script>([\s\S]*?)<\/script>/)[1];
+ const target=new URL(link,'https://example.test/app/').href;
+ for(const downloadable of [true,false]){
+   let destination=null,registered=false,updated=false;
+   const status={textContent:''};
+   const state={ledger:'existing records'};
+   const ctx={
+     document:{getElementById:id=>id==='latest'?{href:target}:status},
+     location:{replace:path=>{destination=path}},
+     navigator:{serviceWorker:{register:async(path,options)=>{
+       assert.equal(path,'./sw.js');
+       assert.equal(options.updateViaCache,'none');
+       registered=true;
+       return {update:async()=>{updated=true}};
+     }}},
+     fetch:async(url,options)=>{
+       assert.equal(url,target);
+       assert.equal(options.cache,'no-store');
+       return {ok:downloadable,text:async()=>result.html};
+     },
+     DOMParser:class{parseFromString(html){return {querySelector:s=>s.includes('content="'+build+'"')&&html.includes('name="treasury-build" content="'+build+'"')}}},
+     localStorage:new Proxy(state,{get(){throw Error('Update cannot access stored records')}}),
+     caches:new Proxy({},{get(){throw Error('Update cannot clear service-worker caches')}}),
+     setTimeout:()=>0
+   };
+   await vm.runInNewContext(script,ctx);
+   assert.equal(destination,downloadable?target:null);
+   assert.equal(registered,downloadable);
+   assert.equal(updated,downloadable);
+   assert.equal(state.ledger,'existing records');
+ }
+ console.log('INSTALLED_APP_UPDATE_PASS');
+})().catch(e=>{console.error(e);process.exitCode=1});

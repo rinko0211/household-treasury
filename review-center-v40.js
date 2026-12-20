@@ -87,11 +87,29 @@
     o.review_status='RESOLVED';o.reviewed_at=new Date().toISOString();o.confidence=1;removeQueueMatches(st,target);persist(st,'要確認を固定費化');renderCenter();try{render()}catch{}
   }
 
+  function confirmAllPending(){
+    const st=stateNow();
+    const pending=collect(st);
+    if(!pending.length)return;
+    if(!window.confirm('既存の要確認 '+pending.length+'件を一括で確認済みにします。分類・金額は変更しません。続行しますか？'))return;
+    const timestamp=new Date().toISOString();
+    for(const row of pending){
+      if(!row.target)continue;
+      row.target.obj.review_status='RESOLVED';
+      row.target.obj.reviewed_at=timestamp;
+      row.target.obj.reviewed_by='user_bulk_confirm';
+      // Preserve original confidence; a confirmation is not an AI confidence score.
+    }
+    st.reviewQueue=[];
+    persist(st,'既存の要確認を一括確認済みに変更');
+    renderCenter();
+  }
   function ensureUi(){
     if($(CARD_ID))return true;const grid=document.querySelector('#imports .grid');if(!grid)return false;
     const old=$('reviewQueue');if(old)old.style.display='none';
-    const card=document.createElement('div');card.id=CARD_ID;card.className='card full';card.innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap"><div><div class="title" style="margin-bottom:3px">要確認 <span class="tag">Phase 9</span></div><div class="tiny">低信頼・未分類だけを集約します。確信できない元明細には編集ボタンを出しません。</div></div><button class="btn secondary" id="refreshReviewCenterV40">再読込</button></div><div id="reviewCenterSummaryV40" class="form" style="margin-top:12px"></div><div id="reviewCenterRowsV40" style="margin-top:12px"></div>`;
+    const card=document.createElement('div');card.id=CARD_ID;card.className='card full';card.innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap"><div><div class="title" style="margin-bottom:3px">要確認 <span class="tag">Phase 9</span></div><div class="tiny">低信頼・未分類だけを集約します。確信できない元明細には編集ボタンを出しません。</div></div><div class="controls"><button class="btn secondary" id="refreshReviewCenterV40">再読込</button><button class="btn secondary" id="confirmAllReviewCenterV274">全件確認済み</button></div></div><div id="reviewCenterSummaryV40" class="form" style="margin-top:12px"></div><div id="reviewCenterRowsV40" style="margin-top:12px"></div>`;
     const summary=$('importSummary')?.closest?.('.card');if(summary&&summary.parentElement===grid)summary.after(card);else grid.appendChild(card);
+    $('confirmAllReviewCenterV274').onclick=confirmAllPending;
     $('refreshReviewCenterV40').onclick=()=>{const st=stateNow();applyRememberedRules(st,{save:true});renderCenter()};
     card.addEventListener('click',e=>{const b=e.target.closest?.('[data-review-action]');if(!b)return;const st=stateNow(),action=b.dataset.reviewAction,target=targetFromButton(st,b);if(action==='confirm')return confirmTarget(st,target,b.dataset.reviewName||'');if(!target)return alert('元明細を一意に特定できないため、この操作はできません。');if(action==='category')return changeCategory(st,target);if(action==='remember')return rememberRule(st,target);if(action==='fixed')return convertFixed(st,target)});
     card.addEventListener('change',e=>{const s=e.target.closest?.('[data-review-scope]');if(!s)return;const st=stateNow(),target=targetFromButton(st,s);if(target)changeScope(st,target,s.value)});return true;

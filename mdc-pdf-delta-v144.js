@@ -15,6 +15,10 @@
     String(billing||''),Number(installment)||0
   ].join('|');
   const rowSig=x=>x.mdc_pdf_signature_v168||signature(x.purchase_date,x.merchant_raw||x.merchant_normalized,x.original_amount,x.billing_month,x.installment_number);
+  const statementOrdinal=x=>Number(x.mdc_pdf_statement_ordinal||x.occurrence_index||1);
+  const stablePurchaseId=(identity,key,ordinal)=>'mdc:'+hash32(['MDC-PDF-ROW-V144',identity,key,ordinal].join('|'));
+  const matchesRow=(x,r)=>rowSig(x)===r.key||
+    (cardId(x)===r.identity&&String(x.purchase_id||'')===stablePurchaseId(r.identity,r.key,r.occurrence));
   const cardId=x=>String(x.pdf_card_identity||'').normalize('NFKC').trim();
   const pdfSource=x=>/^MDC_PDF_/i.test(String(x?.source_file||''))||!!x?.pdf_card_identity;
   const isMdcCard=x=>norm(x?.card||'')==='MUFGDCJAL'||pdfSource(x);
@@ -191,7 +195,7 @@
     const existing=st.purchaseEvents||[],updates=[],additions=[],issues=[],pending=[],overlaps=[],cashLinked=[],manualLinked=[],skipped=[],newRows=[],existingRows=[];
     const crossUsed=new Set();
     const conflicts=identityConflicts(st,entries),identity=String(entries[0].identity||'').normalize('NFKC').trim();
-    const direct=entries.filter(r=>existing.some(x=>cardId(x)===identity&&rowSig(x)===r.key)).length;
+    const direct=entries.filter(r=>existing.some(x=>cardId(x)===identity&&matchesRow(x,r))).length;
     if(conflicts.length && direct===0 && !entries[0].differentCard){
       issues.push('MDC-D11: 既存カード「'+conflicts[0].identity+'」と同一明細が'+conflicts[0].count+
         '種類あります。カード識別名が変わった可能性があるため取込を停止しました。以前と同じカードなら、その識別名を入力してください。別カードなら「別カードとして登録」を明示してください。');
@@ -200,7 +204,7 @@
     let duplicate=0,upgraded=0,receiptAbsorbed=0;
     for(const [key,group] of grouped){
       const r=group[0];
-      const candidates=existing.map((x,i)=>({x,i})).filter(({x})=>isMdcCard(x)&&rowSig(x)===key&&
+      const candidates=existing.map((x,i)=>({x,i})).filter(({x})=>isMdcCard(x)&&group.some(row=>matchesRow(x,row))&&
         (String(x.payment_method||'').toUpperCase()!=='QUICPAY'||!!x.mdc_pdf_signature_v168));
       const scoped=candidates.filter(({x})=>cardId(x)===identity);
       const legacy=candidates.filter(({x})=>!cardId(x) && (
@@ -211,20 +215,23 @@
       for(const occurrenceRow of group){
         // Only an existing identical ordinal is authoritative; unlike whole-PDF
         // SHA this is stable when a statement gains new rows.
-        const match=scoped.find(({x,i})=>!used.has(i)&&Number(x.occurrence_index||1)===occurrenceRow.occurrence)
+        const match=scoped.find(({x,i})=>!used.has(i)&&statementOrdinal(x)===occurrenceRow.occurrence)
           ||(allowedLegacy?legacy.find(({x,i})=>!used.has(i)&&
               (String(x.source_file||'')===r.oldFilename||
-               Number(x.occurrence_index||1)===occurrenceRow.occurrence)):null);
+               statementOrdinal(x)===occurrenceRow.occurrence)):null);
         if(match){
           used.add(match.i);duplicate++;
           existingRows.push({token:rowToken(occurrenceRow),date:r.date,merchant:r.merchant,
             amount:r.amount,reason:'登録済みPDF・確定明細'});
-          if(!cardId(match.x)){updates.push({index:match.i,identity});upgraded++}
+          if(!cardId(match.x)){updates.push({index:match.i,identity,key,ordinal:occurrenceRow.occurrence});upgraded++}
           continue;
         }
         // Resolve a candidate CSV purchase before adding any new PDF
         // spending. A same-date, same-amount match alone is not proof.
-        const token=rowToken(occurrenceRow),choice=String(approvals[token]||'');
+        const token=rowToken(occurrenceRow);
+        const priorSkip=(st.mdcPdfReviewedSkipsV273||[]).some(x=>x.identity===identity&&x.token===token);
+        const choice=String(approvals[token]||(priorSkip?'skip':''));
+
         if(choice==='skip'){
           // User explicitly excludes this PDF line from import; preserve
           // previously edited CSV/card data and do not mutate either record.
@@ -316,7 +323,7 @@
           duplicate++;issues.push('同一明細に既存の登録超過があります。既存重複の確認が必要です：'+r.date+' '+r.merchant+' '+r.amount+'円');
           continue;
         }
-        const id=hash32(['MDC-PDF-ROW-V144',identity,key,occurrenceRow.occurrence].join('|'));
+        const id=stablePurchaseId(identity,key,occurrenceRow.occurrence);
         const c=classifyMerchant(r.merchant),linked=cashLinked.find(x=>x.token===token),
           manual=manualLinked.find(x=>x.token===token);
         const prior=manual?(manual.kind==='cash'?st.cashExpenses?.[manual.index]:
@@ -329,7 +336,8 @@
           adjustment:manual?.difference??0,
           reason:manual?'手動照合で旧明細を置換':linked?'旧CSVからカード明細へ置換':'新規登録'});
         additions.push({
-          purchase_id:'mdc:'+id,occurrence_index:occurrenceRow.occurrence,
+          purchase_id:id,occurrence_index:occurrenceRow.occurrence,
+          mdc_pdf_signature_v168:key,mdc_pdf_statement_ordinal:occurrenceRow.occurrence,
           card:'MUFG/DC/JAL',pdf_card_identity:identity,source_file:fileName,
           purchase_date:r.date,merchant_raw:r.merchant,merchant_normalized:normalizeText(r.merchant),
           original_amount:r.amount,billing_month:r.billing,installment_count:r.count,
@@ -416,7 +424,14 @@
         // Preserve the original receipt date/merchant and source_file.
         // The statement evidence is stored separately and reimports use
         // mdc_pdf_signature_v168 instead of changing economic purchase date.
-      }else if(!cardId(x)){x.pdf_card_identity=u.identity;x.pdf_statement_migrated_v144=true}
+      }else if(!cardId(x)){x.pdf_card_identity=u.identity;x.pdf_statement_migrated_v144=true;x.mdc_pdf_signature_v168=u.key;x.mdc_pdf_statement_ordinal=u.ordinal}
+    }
+    if(result.skipped.length){
+      st.mdcPdfReviewedSkipsV273=Array.isArray(st.mdcPdfReviewedSkipsV273)?st.mdcPdfReviewedSkipsV273:[];
+      for(const row of result.skipped){
+        if(!st.mdcPdfReviewedSkipsV273.some(x=>x.identity===entries[0].identity&&x.token===row.token))
+          st.mdcPdfReviewedSkipsV273.push({identity:entries[0].identity,token:row.token});
+      }
     }
     for(const row of result.additions){
       st.purchaseEvents.push(row);

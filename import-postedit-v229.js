@@ -18,7 +18,7 @@ function snapshot(st=raw()){
  for(const kind of ['purchase','cash_expense','cash']){
   sourceRows(st,kind).forEach((row,i)=>{
    const id=rowId(kind,row,i);
-   entries.set(key(kind,id),{kind,id,signature:JSON.stringify(row)});
+   entries.set(key(kind,id),{kind,id});
   });
  }
  return entries;
@@ -31,7 +31,7 @@ function difference(before,after){
  }
  return added;
 }
-let items=[],host=null,current=null;
+let items=[],host=null,current=null,lastConfirmed=0;
 function persistReview(){
  try{window.localStorage?.setItem(STORAGE_KEY,JSON.stringify(items.slice(-MAX_ITEMS)))}catch{}
 }
@@ -67,8 +67,11 @@ function needsReview(row){
 }
 function nextFor(kind,id){
  const index=items.findIndex(x=>x.kind===String(kind)&&x.id===String(id)),st=raw();
- for(let i=index+1;i<items.length;i++)if(!items[i].reviewed&&needsReview(lookup(items[i],st)))
-  return {kind:items[i].kind,id:items[i].id};
+ if(index<0)return items.find(x=>!x.reviewed&&needsReview(lookup(x,st)))||null;
+ for(let step=1;step<items.length;step++){
+  const next=items[(index+step)%items.length];
+  if(!next.reviewed&&needsReview(lookup(next,st)))return {kind:next.kind,id:next.id};
+ }
  return null;
 }
 function mount(){
@@ -86,17 +89,21 @@ function mount(){
   '<p class="tiny">未確認の取込明細のみ。保存すると一覧から消えます。元の明細は登録済みです。</p>'+
   '<div id="postImportReviewListV229" style="max-height:260px;overflow:auto;margin-top:9px"></div>'+
   '<div id="postImportInlineEditorV229" style="margin-top:12px"></div>'+
-  '<div class="controls" style="margin-top:9px"><button type="button" class="btn secondary" data-postimport-hide>この一覧を閉じる</button></div>';
+  '<div class="controls" style="margin-top:9px"><button type="button" class="btn secondary" data-postimport-confirm-all>すべて確認済みにする</button><button type="button" class="btn secondary" data-postimport-hide>この一覧を閉じる</button></div>';
  const importCard=$('importResults')?.closest('.card');
  if(importCard?.parentElement===grid)importCard.after(host);else grid.insertBefore(host,grid.firstChild);
  host.addEventListener('click',event=>{
   const btn=event.target.closest?.('[data-postimport-kind]');
   if(btn){open(btn.dataset.postimportKind,btn.dataset.postimportId);return}
-  if(event.target.closest?.('[data-postimport-hide]')){
+  const confirmAll=event.target.closest?.('[data-postimport-confirm-all]');
+  if(confirmAll||event.target.closest?.('[data-postimport-hide]')){
    const editor=$('transactionEditorV108');
    if(editor?._editContext?.source==='imports'&&editor.style.display!=='none')
      editor.querySelector('[data-v108-tx-close]')?.click();
-   items=[];current=null;persistReview();renderList();
+   lastConfirmed=confirmAll?items.length:0;
+   if(confirmAll){items=[];persistReview()}
+   current=null;renderList();
+   if(!confirmAll)host.hidden=true;
   }
  });
  host.hidden=!items.length;
@@ -112,8 +119,10 @@ function renderList(){
  const seen=new Set();
  const pending=items.filter(x=>{const k=key(x.kind,x.id);if(x.reviewed||seen.has(k)||!needsReview(index.get(k)))return false;seen.add(k);return true});
  if(pending.length!==items.length){items=pending;persistReview()}
- host.hidden=!items.length;
- status.textContent=items.length?'未確認 '+items.length+'件':'';
+ host.hidden=!items.length&&!lastConfirmed;
+ status.textContent=items.length?'未確認 '+items.length+'件':lastConfirmed?lastConfirmed+'件を確認済みにしました。':'';
+ const doneButton=host.querySelector?.('[data-postimport-confirm-all]');
+ if(doneButton)doneButton.hidden=!items.length;
  list.innerHTML=items.map(item=>{
   const id=key(item.kind,item.id),row=index.get(id),selected=current===id;
   return '<button type="button" class="btn secondary" data-postimport-kind="'+esc(item.kind)+
@@ -149,6 +158,7 @@ function receive(records,autoOpen=true){
   items.push({kind,id,reviewed:false});appended++;if(!first)first={kind,id};
  }
  if(!appended)return;
+ lastConfirmed=0;
  if(items.length>MAX_ITEMS)items=items.slice(-MAX_ITEMS);
  persistReview();
  if(!mount())return;host.hidden=false;renderList();

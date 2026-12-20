@@ -37,22 +37,19 @@
 
   function ensureDashboardUi(){
     const phase=$('dashboardPhase8V39');if(!phase)return null;
-    const decision=$('dashboardDecisionV39');if(decision)decision.style.display='none';const m=$('dashboardMonthV39')?.closest('.card.half');if(m)m.style.display='none';const o=$('dashboardObligationsV39')?.closest('.card.half');if(o)o.style.display='none';
-    let root=$('dashboardPlanningV79');if(root)return root;root=document.createElement('div');root.id='dashboardPlanningV79';root.className='grid';root.style.marginTop='12px';root.innerHTML=`<div class="card full"><div class="title">最低残高レンジ <span class="tag">v79</span></div><div id="dashMinimaV79" class="form" style="margin-top:8px"></div></div><div class="card half"><div class="title">今月の支出</div><div id="dashSpendV79"></div></div><div class="card half"><div class="title">年払い・ボーナス使途</div><div id="dashAnnualV79"></div></div><div class="card full"><div class="title">月別収支（年払い積立後）</div><div id="dashFlowV79"></div></div>`;decision?.after(root);return root;
+    let root=$('dashboardPlanningV79');
+    if(root)return root;
+    root=document.createElement('div');root.id='dashboardPlanningV79';root.className='grid full';
+    root.innerHTML='<div class="card full"><div class="title">年間特別費・ボーナス使途</div><div id="dashAnnualV79"></div></div>'+
+      '<div class="card full"><div class="title">月別収支（年払い積立後）</div><div id="dashFlowV79"></div></div>';
+    phase.querySelector('.grid').prepend(root);
+    return root;
   }
   function renderDashboard79(){
-    if(!ensureDashboardUi()||!$('dashboard')?.classList.contains('active'))return;const st=stateNow();let f30={},f60={},f90={},f180={},salary={};try{f30=forecast(30);f60=forecast(60);f90=forecast(90);f180=forecast(180);salary=forecastUntil(nextSalaryDate())}catch{}
-    const minima=[['次の給与まで最低',salary.low,salary.lowDate],['1か月最低',f30.low,f30.lowDate],['2か月最低',f60.low,f60.lowDate],['3か月最低',f90.low,f90.lowDate],['6か月最低',f180.low,f180.lowDate]];
-    $('dashMinimaV79').innerHTML=minima.map(([k,v,d])=>`<div><span class="muted">${k}</span><b class="${Number(v)<0?'bad':''}" style="display:block;font-size:20px;margin-top:5px">${yen(v)}</b><div class="tiny">最低日 ${esc(d||'—')}</div></div>`).join('');
-    const analytics=window.householdExpenseAnalyticsV106;
-    if(analytics?.renderDashboardMonth){
-      $('dashSpendV79').innerHTML=analytics.renderDashboardMonth(st,new Date().toISOString().slice(0,7));
-    }else{
-      const tx=currentMonthTransactions(st),ordinary=tx.filter(x=>x.scope!=='SPECIAL').reduce((a,x)=>a+x.amount,0),special=tx.filter(x=>x.scope==='SPECIAL').reduce((a,x)=>a+x.amount,0);
-      $('dashSpendV79').innerHTML=`<div class="row"><span>通常支出</span><b>${yen(ordinary)}</b></div><div class="row"><span>特別費</span><b>${yen(special)}</b></div><div class="row"><span>合計</span><b>${yen(ordinary+special)}</b></div><details style="margin-top:8px"><summary class="btn secondary" style="cursor:pointer;display:inline-block">その場で内訳を見る ${tx.length}件</summary><div style="margin-top:7px">${tx.map(x=>`<div class="row" style="align-items:flex-start"><div><b>${esc(x.name)}</b><div class="tiny">${esc(x.date)} · ${esc(x.source)}${x.category?` · ${esc(x.category)}`:''}</div></div><b>${yen(x.amount)}</b></div>`).join('')||'<div class="muted">今月の支出明細はありません。</div>'}</div></details>`;
-    }
+    if(!$('dashboard')?.classList.contains('active')||!ensureDashboardUi())return;
+    const st=stateNow();
     const annual=annualItems(st);$('dashAnnualV79').innerHTML=annual.length?annual.map(item=>{const p=model()?.annualPlan?.(item);return `<details class="card" style="padding:9px;margin-top:7px"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px"><span><b>${esc(item.name||'年払い')}</b><span class="tiny"> ${p?.targetYear||''}年${p?.dueMonth||''}月</span></span><b>${yen(item.amount)}</b></summary><div style="margin-top:7px">${planHtml(item)}</div></details>`}).join(''):'<div class="muted">年払い項目はありません。</div>';
-    let flow=null;try{flow=window.householdEffectiveFlowV41?.()}catch{}const rows=flow?.rows||[];$('dashFlowV79').innerHTML=rows.length?`<div class="table"><table style="min-width:620px"><thead><tr><th>月</th><th>収入</th><th>支出</th><th>表面収支</th><th>年払い積立</th><th>積立後収支</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i===0?'今月残り':esc(r.ym)}</td><td class="good">${yen(r.income)}</td><td class="bad">${yen(r.outflow)}</td><td class="${r.cashFlow>=0?'good':'bad'}">${yen(r.cashFlow)}</td><td>${yen(r.reserveNeed)}</td><td class="${r.effective>=0?'good':'bad'}"><b>${yen(r.effective)}</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">月別収支を計算できませんでした。</div>';
+    let flow=null;try{flow=window.householdEffectiveFlowV41?.({includeCurrentActuals:true})}catch{}const rows=flow?.rows||[];$('dashFlowV79').innerHTML=rows.length?`<div class="table"><table style="min-width:620px"><thead><tr><th>月</th><th>収入</th><th>支出</th><th>表面収支</th><th>年払い積立</th><th>積立後収支</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i===0?'今月（実績＋予定）':esc(r.ym)}</td><td class="good">${yen(r.income)}</td><td class="bad">${yen(r.outflow)}</td><td class="${r.cashFlow>=0?'good':'bad'}">${yen(r.cashFlow)}</td><td>${yen(r.reserveNeed)}</td><td class="${r.effective>=0?'good':'bad'}"><b>${yen(r.effective)}</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">月別収支を計算できませんでした。</div>';
   }
 
   function readAnnualBox(box){const val=s=>box.querySelector(s)?.value??'',num=s=>{const v=val(s);return v===''?0:Number(v)},bonuses=[];for(const n of [1,2]){const m=Number(val(`[data-f-bm${n}]`)),a=Number(val(`[data-f-ba${n}]`));if(m>=1&&m<=12&&a>0)bonuses.push({month:m,amount:a})}const id=String(box.dataset.v48Fixed||''),saved=(stateNow().masters?.fixedExpenses||[]).find(x=>String(x.id)===id)||{};return{...saved,id,amount:Math.max(0,num('[data-f-amount]')),dueMonth:Number(val('[data-f-due-month]'))||null,reservedAmount:Math.max(0,num('[data-f-reserved]')),reserveMode:val('[data-f-mode]')||'AUTO',monthlyReserveAmount:Math.max(0,num('[data-f-monthly]')),bonusAllocations:bonuses}}
@@ -72,4 +69,5 @@
   const prevReplace=window.replaceTreasuryState;if(typeof prevReplace==='function'&&!window.__planningUiReplaceV79){window.__planningUiReplaceV79=true;window.replaceTreasuryState=function(n){const r=prevReplace(n);scheduleAll(120);return r}}
   window.addEventListener('pageshow',()=>scheduleAll(180));setTimeout(()=>scheduleAll(220),0);
   window.householdPlanningUiV79={renderBaselines,renderDashboard79,enhanceAnnualBoxes,stabilizeCashflow};
+  if($('dashboard')?.classList.contains('active'))renderDashboard79();
 })();

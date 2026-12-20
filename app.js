@@ -102,10 +102,6 @@ window.updateBankBalanceKpiV237=updateBankBalanceKpiV237;
 function injectUi(){
   const cashLabel=$('kpiCash')?.parentElement?.querySelector('.muted');if(cashLabel)cashLabel.textContent='記録残高';
   const safeLabel=$('kpiInvest')?.parentElement?.querySelector('.muted');if(safeLabel)safeLabel.textContent='安全に使える額';
-  if(!$('kpiMonthEnd')){
-    const dash=document.querySelector('#dashboard .grid');
-    const card=document.createElement('div');card.className='card full';card.innerHTML=`<div class="title">資金繰りサマリー</div><div class="form"><div><span class="muted">今月末予測</span><b id="kpiMonthEnd" style="display:block;font-size:22px;margin-top:6px">—</b></div><div><span class="muted">次の給与まで最低</span><b id="kpiNextSalaryLow" style="display:block;font-size:22px;margin-top:6px">—</b><div class="tiny" id="kpiNextSalaryDate"></div></div><div><span class="muted">今月通常生活費</span><b id="kpiOrdinary" style="display:block;font-size:22px;margin-top:6px">—</b></div><div><span class="muted">今月特別費 / 投資</span><b id="kpiSpecialInv" style="display:block;font-size:22px;margin-top:6px">—</b></div></div>`;dash.appendChild(card);
-  }
   if(!$('forecastHorizon')){
     const host=document.querySelector('#cashflow .card');const controls=host.querySelector('.controls');
     const sel=document.createElement('select');sel.id='forecastHorizon';sel.innerHTML='<option value="30">30日</option><option value="60">60日</option><option value="90" selected>90日</option>';sel.onchange=()=>render();controls.prepend(sel);
@@ -130,31 +126,14 @@ function render(){
     return;
   }
   // v214: calculate only what the visible page needs.
-  if(active==='cashflow'){
-    const horizon=Number($('forecastHorizon')?.value)||90,f=forecast(horizon);
-    $('eventsBody').innerHTML=f.rows.map(e=>`<tr><td>${e.date}</td><td>${esc(e.name)}</td><td>${esc(e.type||'')}</td><td class="${e.amount<0?'bad':'good'}">${e.amount>0?'+':''}${yen(e.amount)}</td><td>${yen(e.balance)}</td><td>${e.generated?'':`<button class="btn secondary" onclick="delEvent('${e.id}')">削除</button>`}</td></tr>`).join('');
-    return;
-  }
+  if(active==='cashflow')return;
   const f90=forecast(90);
-  // Month-end and next payday are both within these 90 days.
-  const forecastAt=limit=>{
-    let endBalance=Number(state.settings.cash)||0,low=endBalance,lowDate=today();
-    for(const row of f90.rows){
-      if(row.date>limit)break;
-      endBalance=row.balance;
-      if(endBalance<low){low=endBalance;lowDate=row.date}
-    }
-    return {endBalance,low,lowDate};
-  };
-  const monthEnd=forecastAt(`${ym(new Date())}-${String(lastDay(new Date().getFullYear(),new Date().getMonth()+1)).padStart(2,'0')}`);
-  const salaryF=forecastAt(nextSalaryDate()),tot=monthEconomicTotals();
   $('kpiNet').textContent=yen(net());updateBankBalanceKpiV237(state.settings.cash,f90.planningStartBalanceV102,state.settings.cashAsOf||state.bankBalanceAsOf);$('kpiLow').textContent=yen(f90.low);$('kpiLowDate').textContent=f90.lowDate;$('kpiInvest').textContent=yen(f90.safeToSpend);$('kpiInvest').className=f90.safeToSpend>100000?'good':f90.safeToSpend>0?'warn':'bad';
   $('safety').innerHTML=f90.low>=state.settings.reserve?`90日最低残高は安全資金を <b>${yen(f90.low-state.settings.reserve)}</b> 上回ります。`:`安全資金を <b>${yen(state.settings.reserve-f90.low)}</b> 下回る見込みです。`;
   $('nextEvents').innerHTML=f90.rows.slice(0,8).map(e=>`<div class="row"><div>${esc(e.name)}<div class="tiny">${e.date} · ${esc(e.type||'')}</div></div><div class="amt ${e.amount<0?'bad':'good'}">${e.amount>0?'+':''}${yen(e.amount)}</div></div>`).join('')||'<div class="muted">予定なし</div>';
   const a=state.assets;$('assets').innerHTML=[['預金/流動',a.bank],['投資',a.investment],['iDeCo',a.ideco],['その他',a.other],['負債',-treasuryLiabilityTotal(state)],['リボ残高',-a.revolvingBalance]].map(x=>`<div class="row"><span>${x[0]}</span><span class="amt">${yen(x[1])}</span></div>`).join('');
   // Hidden Cash Flow and Wealth tables are not rebuilt on Dashboard.
   if($('cash'))$('cash').value=state.settings.cash;if($('reserve'))$('reserve').value=state.settings.reserve;if($('salary'))$('salary').value=state.settings.salary;if($('salaryDay'))$('salaryDay').value=state.settings.salaryDay;
-  if($('kpiMonthEnd'))$('kpiMonthEnd').textContent=yen(monthEnd.endBalance);if($('kpiNextSalaryLow'))$('kpiNextSalaryLow').textContent=yen(salaryF.low);if($('kpiNextSalaryDate'))$('kpiNextSalaryDate').textContent=`最低日 ${salaryF.lowDate}`;if($('kpiOrdinary'))$('kpiOrdinary').textContent=yen(tot.ordinary);if($('kpiSpecialInv'))$('kpiSpecialInv').textContent=`${yen(tot.special)} / ${yen(tot.investment)}`;
   // Settings rules render only on the Settings tab.
 }
 function renderRules(){$('rules').innerHTML=state.rules.map((r,i)=>`<div class="row"><div><b>${esc(r.name)}</b><div class="tiny">毎月${r.day}日 · ${esc(r.type||'fixed')}</div></div><div class="controls"><span class="amt ${r.amount<0?'bad':'good'}">${yen(r.amount)}</span><button class="btn secondary" onclick="editRule(${i})">編集</button><button class="btn secondary" onclick="delRule(${i})">削除</button></div></div>`).join('')||'<div class="muted">固定費ルールなし</div>'}

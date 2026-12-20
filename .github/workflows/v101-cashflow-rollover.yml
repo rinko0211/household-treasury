@@ -224,11 +224,10 @@ jobs:
             if(!result.statuses.some(x=>x.status==='MATCHED_ACTUAL')||!result.statuses.some(x=>x.status==='AWAITING_IMPORT'))throw new Error('browser reconciliation statuses missing: '+JSON.stringify(result));
 
             await page.click('[data-page="cashflow"]');
-            await page.waitForSelector('#cashflowReconciliationCardV102',{state:'visible',timeout:15000});
-            const title=await page.locator('#cashflowReconciliationCardV102').innerText();
-            if(!title.includes('実績・予定の照合')||!title.includes('v105'))throw new Error('v105 UI missing: '+title);
+            await page.waitForSelector('#cashflowForecastChartV21',{state:'visible',timeout:15000});
+            if(await page.locator('#cashflowReconciliationCardV102').count())throw new Error('Retired reconciliation panel was mounted');
             await page.screenshot({path:'v105-browser-reconciliation.png',fullPage:true});
-            fs.writeFileSync('v105-browser-result.json',JSON.stringify({release,title,result},null,2));
+            fs.writeFileSync('v105-browser-result.json',JSON.stringify({release,result},null,2));
             console.log('V105_BROWSER_PASS',JSON.stringify(result));
             await browser.close();
           })().catch(e=>{console.error(e);process.exit(1)});

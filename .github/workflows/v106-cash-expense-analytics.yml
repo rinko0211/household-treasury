@@ -46,8 +46,6 @@ jobs:
           ! grep -Fq "cashExpenseCsvHelpV106" cash-expense-analytics-v106.js
           ! grep -Fq "link-audit-v33.js" sync-state-sanitizer-v22.js
           ! grep -Fq "link-audit-v33.js" sw.js
-          grep -Fq "householdExpenseAnalyticsV106" planning-ui-v79.js
-          grep -Fq "householdExpenseAnalyticsV106" dashboard-v39.js
           grep -Fq "cashExpenses" app.js
       - name: Setup Node
         if: github.event_name == 'workflow_dispatch'

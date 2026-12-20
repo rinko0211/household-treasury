@@ -21,9 +21,8 @@ nodes.get('phase10FixedCardV41').style.display='';window.renderCashflowIntegrati
 assert.equal(stateReads,1,'visible compatibility panel still renders');
 assert.match(nodes.get('phase10FixedRowsV41').innerHTML,/マスタはありません/);
 page('dashboard');
-assert.ok(forecasts>=3,'dashboard computes fresh forecasts upon navigation');
-assert.ok(generations>0);assert.match(nodes.get('p10FlowRowsV41').innerHTML,/実質余剰/);
-assert.match(nodes.get('dashboardDecisionV39').innerHTML,/記録残高/);
+assert.equal(forecasts,0,'removed panels no longer run separate forecasts');
+assert.equal(generations,0,'removed flow summary no longer generates events');
 const before=[stateReads,forecasts,generations];
 page('expenses');for(const fn of events.focus||[])fn();flush();
 assert.deepEqual([stateReads,forecasts,generations],before,'focus on expenses skips hidden computations');

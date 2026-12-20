@@ -64,9 +64,8 @@ assert.equal(records.purchaseEvents[0].category,'DAILY_GOODS');
 assert.equal(records.purchaseEvents[0].subcategory,'CLOTHING');
 assert.equal(records.purchaseEvents[0].original_amount,1400,'Amount unchanged by category edit');
 assert.equal(records.purchaseEvents.length,2,'No transaction created');
-assert.equal(modal.style.display,'none','Save closes the editor');
-open('purchase','second');
-assert.equal(modal.dataset.id,'second','The next record can be opened independently');
+assert.equal(modal.style.display,'block','Save opens the next available detail');
+assert.equal(modal.dataset.id,'second','The next record opens without another tap');
 // Emulate the browser's next task before the user taps Save again.
 scheduled.shift()?.();
 assert.equal(events.filter(x=>x[0]==='backup').length,1,'Recovery snapshot before save');

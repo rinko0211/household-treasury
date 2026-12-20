@@ -133,7 +133,7 @@
   }
   function ensureForecastCard(){
     const grid=document.querySelector('#cashflow .grid');if(!grid)return null;let card=$('cardForecastStableV70');
-    if(!card){card=document.createElement('div');card.id='cardForecastStableV70';card.className='card full';card.innerHTML='<div class="title">カード見込・返済 <span class="tag">v70</span></div><div class="tiny">詳細の開閉では予測を再計算しません。</div><div id="cardForecastStableRowsV70" style="margin-top:10px"></div>';$('mobileCashflowV60')?.after(card)}
+    if(!card){card=document.createElement('div');card.id='cardForecastStableV70';card.className='card full';card.innerHTML='<div class="title">カード見込・返済 <span class="tag">v70</span></div><div class="tiny">詳細の開閉では予測を再計算しません。</div><div id="cardForecastStableRowsV70" style="margin-top:10px"></div>';grid.appendChild(card)}
     return card;
   }
   function renderForecastCard(){
@@ -195,10 +195,10 @@
   },true);
   document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!mobileMq.matches)return;if(!$('futureEditorV70')?.hidden){e.preventDefault();closeEvent();return}if(!$('occurrenceEditorV70')?.hidden){e.preventDefault();closeOccurrence()}},true);
 
-  function scheduleRender(delay=50){clearTimeout(renderTimer);renderTimer=setTimeout(renderRows,delay)}
+  function scheduleRender(delay=50){clearTimeout(renderTimer);renderTimer=setTimeout(()=>{if(mobileMq.matches&&$('cashflow')?.classList.contains('active')){planCache=null;renderForecastCard()}},delay)}
   const prevReplace=window.replaceTreasuryState;
   if(typeof prevReplace==='function'&&!window.__mobileInteractionReplaceV70){window.__mobileInteractionReplaceV70=true;window.replaceTreasuryState=function replaceTreasuryStateMobileV70(next){planCache=null;const out=prevReplace(next);scheduleRender(50);return out}}
-  function boot(){ensureEditors();installCss();ensureUi();scheduleRender(80);window.addEventListener('focus',()=>{if(document.getElementById('cashflow')?.classList.contains('active'))scheduleRender(70)});mobileMq.addEventListener?.('change',()=>scheduleRender(70));window.renderMobileInteractionV70=renderRows}
-  function wait(n=0){if($('mobileCashflowV60')&&typeof forecast==='function'&&typeof window.householdCardForecastV49==='function')return boot();if(n<60)setTimeout(()=>wait(n+1),80)}
+  function boot(){installCss();scheduleRender(80);window.addEventListener('focus',()=>{if(document.getElementById('cashflow')?.classList.contains('active'))scheduleRender(70)});mobileMq.addEventListener?.('change',()=>scheduleRender(70));window.renderMobileInteractionV70=scheduleRender}
+  function wait(n=0){if(typeof forecast==='function'&&typeof window.householdCardForecastV49==='function')return boot();if(n<60)setTimeout(()=>wait(n+1),80)}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>wait(),{once:true});else wait();
 })();

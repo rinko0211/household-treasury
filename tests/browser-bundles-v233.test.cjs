@@ -47,15 +47,23 @@ console.log('BROWSER_BUNDLE_REGRESSION_V233_PASS',result.before,result.after);
  const old='household-treasury-v233-bundles-previous',older='household-treasury-v232-old',obsolete='household-treasury-v231-old';
  const scope='https://example.test/app/',url=scope+result.details.find(x=>x.id==='ledger').url.slice(2);
  const response=()=>({ok:true,clone:response});
+ const installedShell=response(), liveShell=response();
  const store=new Map();
- const caches={keys:async()=>[obsolete,older,old,result.release,'unrelated-cache'],delete:async k=>{deleted.push(k)},open:async()=>({match:async req=>store.get(req.url),put:async(req,res)=>store.set(req.url,res)}),match:async(req,{cacheName})=>{hits.push(cacheName);return cacheName===old&&req.url===url?response():undefined}};
- const worker=vm.createContext({self:{registration:{scope},clients:{claim:async()=>{}},addEventListener:(n,fn)=>handlers[n]=fn},caches,URL,location:{origin:'https://example.test'},fetch:async req=>{network.push(req.url);return response()},Response:{error:()=>({ok:false})}});
+ store.set('./index.html',installedShell);
+ let offline=false;
+ const caches={keys:async()=>[obsolete,older,old,result.release,'unrelated-cache'],delete:async k=>{deleted.push(k)},open:async()=>({match:async req=>store.get(req.url||req),put:async(req,res)=>store.set(req.url,res)}),match:async(req,{cacheName})=>{hits.push(cacheName);return cacheName===old&&req.url===url?response():undefined}};
+ const worker=vm.createContext({self:{registration:{scope},clients:{claim:async()=>{}},addEventListener:(n,fn)=>handlers[n]=fn},caches,URL,location:{origin:'https://example.test'},fetch:async(req,options)=>{network.push({url:req.url,cache:options?.cache});if(offline)throw Error('offline');return req.mode==='navigate'?liveShell:response()},Response:{error:()=>({ok:false})}});
  vm.runInContext(result.sw,worker);
  let activation;handlers.activate({waitUntil:p=>activation=p});await activation;
  assert.deepEqual(deleted,[obsolete]);
- async function request(u,mode='cors'){let response;const pending=[];handlers.fetch({request:{url:u,method:'GET',mode},respondWith:p=>response=p,waitUntil:p=>pending.push(p)});await response;await Promise.all(pending)}
+ async function request(u,mode='cors'){let response;const pending=[];handlers.fetch({request:{url:u,method:'GET',mode},respondWith:p=>response=p,waitUntil:p=>pending.push(p)});const result=await response;await Promise.all(pending);return result}
  await request(url);assert.equal(network.length,0);assert.deepEqual(hits,[old]);
  await request(scope+'not-in-release.js?v=233');assert.equal(network.length,1);assert.equal(hits.length,1);
- await request(scope+'index.html','navigate');assert.equal(network.length,2);
+ assert.equal(await request(scope+'index.html','navigate'),liveShell);
+ assert.equal(network.at(-1).cache,'no-cache');
+ assert.equal(await request(scope+'?release=99','navigate'),liveShell);
+ assert.equal(network.at(-1).cache,'no-store');
+ offline=true;
+ assert.equal(await request(scope,'navigate'),installedShell);
  console.log('BUNDLE_CACHE_UPGRADE_V234_PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});

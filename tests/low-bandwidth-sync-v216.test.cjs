@@ -76,15 +76,16 @@ async function run(){
  // Service worker should not download 100+ assets during install on weak cellular links.
  const listeners={};let precache=[];
  const cache={addAll:async paths=>{precache=paths}};
- const swCtx={self:{addEventListener:(name,fn)=>listeners[name]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}},
-  caches:{open:async()=>cache,keys:async()=>[],delete:async()=>true},URL,Response,location:{origin:'https://example.invalid'}};
+ const swCtx={self:{addEventListener:(name,fn)=>listeners[name]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}},registration:{scope:'https://example.invalid/'}},
+  caches:{open:async()=>cache,keys:async()=>[],delete:async()=>true},URL,Request,Response,location:{origin:'https://example.invalid'}};
  vm.runInNewContext(shell,swCtx);
  let install;
  listeners.install({waitUntil:p=>{install=p}});
  await install;
  assert.ok(precache.length<=10,'Slow connection PWA install should load a small shell, not all modules');
- assert.ok(precache.some(s=>s.includes('sync-v24.js?v=258')));
- assert.ok(!precache.some(s=>s.includes('pdfjs')));
+ assert.equal(precache.find(s=>s instanceof Request)?.cache,'reload');
+ assert.ok(precache.some(s=>String(s).includes('sync-v24.js?v=258')));
+ assert.ok(!precache.some(s=>String(s).includes('pdfjs')));
  console.log('LOW_BANDWIDTH_SYNC_V216_PASS',JSON.stringify({raw:plaintext,encrypted:zipped.ciphertext.length,precache:precache.length}));
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

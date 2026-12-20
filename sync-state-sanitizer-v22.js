@@ -87,7 +87,7 @@
   // v36 annual-reserve UI retired in v65. v48/v59 are canonical; v65 preserves the paid action there.
   injectClassic('./future-planner-v37.js?v=37', 'data-household-future-planner-v37');
   injectClassic('./forecast-v38.js?v=273', 'data-household-forecast-v38');
-  injectClassic('./dashboard-v39.js?v=276', 'data-household-dashboard-v39');
+  injectClassic('./dashboard-v39.js?v=277', 'data-household-dashboard-v39');
   // v40 review center retired in v65. Semantic v47/v48 own review rules and review UI.
   injectClassic('./cashflow-integration-v41.js?v=273', 'data-household-cashflow-integration-v41');
   injectClassic('./payment-routing-v42.js?v=42', 'data-household-payment-routing-v42');
@@ -103,7 +103,7 @@
   injectClassic('./semantic-observer-guard-v71.js?v=185', 'data-household-semantic-observer-guard-v71');
   injectClassic('./cash-card-reclass-v178.js?v=193', 'data-household-cash-card-reclass-v178');
   injectClassic('./card-cash-reclass-v179.js?v=193', 'data-household-card-cash-reclass-v179');
-  injectClassic('./semantic-ui-v48.js?v=275', 'data-household-semantic-ui-v48');
+  injectClassic('./semantic-ui-v48.js?v=277', 'data-household-semantic-ui-v48');
   injectClassic('./semantic-review-stability-v76.js?v=76', 'data-household-semantic-review-stability-v76');
   injectClassic('./card-identity-v51.js?v=51', 'data-household-card-identity-v51');
   injectClassic('./card-forecast-v49.js?v=226', 'data-household-card-forecast-v49');

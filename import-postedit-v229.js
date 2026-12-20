@@ -192,7 +192,19 @@ window.addEventListener?.('treasury:import-review-saved',event=>{
  const kind=String(event?.detail?.kind||''),id=String(event?.detail?.id||'');
  const item=items.find(x=>x.kind===kind&&x.id===id);
  if(!item)return;
- items=items.filter(x=>x!==item);if(current===key(kind,id))current=null;persistReview();renderList();
+ // Advance to the next still-pending imported record after a successful save.
+ const next=nextFor(kind,id);
+ items=items.filter(x=>x!==item);
+ const wasEditing=current===key(kind,id);
+ if(wasEditing)current=null;
+ persistReview();
+ renderList();
+ if(wasEditing&&next&&items.some(x=>x.kind===next.kind&&x.id===next.id)){
+  // Defer opening until the canonical editor has finished its save/close cycle.
+  window.setTimeout?.(()=>{
+   if(items.some(x=>x.kind===next.kind&&x.id===next.id)&&needsReview(lookup(next)))open(next.kind,next.id);
+  },0);
+ }
 });
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{if(items.length)mount();install()},{once:true});
 else {if(items.length)mount();install()}

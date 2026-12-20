@@ -379,3 +379,28 @@ details>summary,
  #expenseHubV148 .hub-overview>.hub-totals{padding:9px}
  #expenseHubV148 .hub-overview>.hub-totals>b{font-size:clamp(17px,5vw,24px)}
 }
+
+/* Disabled classification fields remain legible on dark mobile screens. */
+#transactionEditorV108 .field select:disabled {
+  background: #303841;
+  border-color: #555e67;
+  color: #b9c0c7;
+  -webkit-text-fill-color: #b9c0c7;
+  opacity: 1;
+  cursor: not-allowed;
+}
+#transactionEditorV108 .field:has(select:disabled) > label {
+  color: #a7afb7;
+}
+
+/* The cash-flow chart now owns the period selector. */
+#cashflow .card:has(> .table #eventsBody),
+#cashflow .card:has(> .controls #addEvent) {
+  display: none;
+}
+@media (max-width: 820px) {
+  #desktopCardForecastV69 { display: none; }
+}
+@media (min-width: 821px) {
+  #cardForecastStableV70 { display: none; }
+}

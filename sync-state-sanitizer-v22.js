@@ -86,10 +86,10 @@
   injectClassic('./mobile-runtime-gate-v72.js?v=72', 'data-household-mobile-runtime-gate-v72');
   // v36 annual-reserve UI retired in v65. v48/v59 are canonical; v65 preserves the paid action there.
   injectClassic('./future-planner-v37.js?v=37', 'data-household-future-planner-v37');
-  injectClassic('./forecast-v38.js?v=38', 'data-household-forecast-v38');
-  injectClassic('./dashboard-v39.js?v=246', 'data-household-dashboard-v39');
+  injectClassic('./forecast-v38.js?v=273', 'data-household-forecast-v38');
+  injectClassic('./dashboard-v39.js?v=273', 'data-household-dashboard-v39');
   // v40 review center retired in v65. Semantic v47/v48 own review rules and review UI.
-  injectClassic('./cashflow-integration-v41.js?v=246', 'data-household-cashflow-integration-v41');
+  injectClassic('./cashflow-integration-v41.js?v=273', 'data-household-cashflow-integration-v41');
   injectClassic('./payment-routing-v42.js?v=42', 'data-household-payment-routing-v42');
   injectClassic('./fixed-master-unified-v43.js?v=171', 'data-household-fixed-master-unified-v43');
   injectClassic('./kabu-card-v44.js?v=199', 'data-household-kabu-card-v44');
@@ -103,7 +103,7 @@
   injectClassic('./semantic-observer-guard-v71.js?v=185', 'data-household-semantic-observer-guard-v71');
   injectClassic('./cash-card-reclass-v178.js?v=193', 'data-household-cash-card-reclass-v178');
   injectClassic('./card-cash-reclass-v179.js?v=193', 'data-household-card-cash-reclass-v179');
-  injectClassic('./semantic-ui-v48.js?v=252', 'data-household-semantic-ui-v48');
+  injectClassic('./semantic-ui-v48.js?v=273', 'data-household-semantic-ui-v48');
   injectClassic('./semantic-review-stability-v76.js?v=76', 'data-household-semantic-review-stability-v76');
   injectClassic('./card-identity-v51.js?v=51', 'data-household-card-identity-v51');
   injectClassic('./card-forecast-v49.js?v=226', 'data-household-card-forecast-v49');
@@ -114,37 +114,37 @@
   injectClassic('./card-import-corrections-v73.js?v=114', 'data-household-card-import-corrections-v73');
   injectClassic('./rakuten-enavi-v74.js?v=74', 'data-household-rakuten-enavi-v74');
   injectClassic('./integrity-hotfix-v57.js?v=57', 'data-household-integrity-hotfix-v57');
-  injectClassic('./bonus-allocation-v58.js?v=246', 'data-household-bonus-allocation-v58');
+  injectClassic('./bonus-allocation-v58.js?v=273', 'data-household-bonus-allocation-v58');
   injectClassic('./bonus-allocation-target-fix-v58.js?v=58', 'data-household-bonus-allocation-target-fix-v58');
   injectClassic('./mobile-cashflow-v59.js?v=116', 'data-household-mobile-cashflow-v59');
   // v60 row renderer retired in v70 phase 1. It competed for the mobile rows host.
-  injectClassic('./mobile-host-v70.js?v=89', 'data-household-mobile-host-v70');
+  injectClassic('./mobile-host-v70.js?v=273', 'data-household-mobile-host-v70');
   // v62/v63/v64 UI layers are retired. Data compatibility is owned by v65+ model layers.
   injectClassic('./occurrence-card-bridge-v65.js?v=65', 'data-household-occurrence-card-v65');
   injectClassic('./audit-hardening-v65.js?v=65', 'data-household-audit-hardening-v65');
   injectClassic('./revolving-card-v66.js?v=66', 'data-household-revolving-card-v66');
   injectClassic('./bonus-modal-stability-v67.js?v=67', 'data-household-bonus-modal-v67');
   // v68 mobile owner retired in v70 phase 2. v70 remains the single mobile interaction owner; v78 only changes its row presentation.
-  injectClassic('./mobile-interaction-v70.js?v=226', 'data-household-mobile-interaction-v70');
+  injectClassic('./mobile-interaction-v70.js?v=273', 'data-household-mobile-interaction-v70');
   injectClassic('./card-cashflow-edit-v75.js?v=91', 'data-household-card-cashflow-edit-v75');
-  if (window.matchMedia?.('(min-width:821px)').matches) injectClassic('./desktop-interaction-v69.js?v=69', 'data-household-desktop-interaction-v69');
+  if (window.matchMedia?.('(min-width:821px)').matches) injectClassic('./desktop-interaction-v69.js?v=273', 'data-household-desktop-interaction-v69');
   injectClassic('./tab-router-v71.js?v=71', 'data-household-tab-router-v71');
   // v161: old v130 expense renderer retired; v148 unified hub is the sole expense screen.
   // v79/v80 provide card baseline and component models; v94 is the final baseline-floor authority.
   injectClassic('./planning-model-v79.js?v=246', 'data-household-planning-model-v79');
-  injectClassic('./planning-ui-v79.js?v=246', 'data-household-planning-ui-v79');
+  injectClassic('./planning-ui-v79.js?v=273', 'data-household-planning-ui-v79');
   injectClassic('./planning-model-v80.js?v=225', 'data-household-planning-model-v80');
   injectClassic('./planning-ui-v80.js?v=246', 'data-household-planning-ui-v80');
   // v81 is the card-cycle authority and restores bank balances to the planning dashboard.
   injectClassic('./card-cycle-v81.js?v=268', 'data-household-card-cycle-v81');
   // v97 preserves unsaved draft card selections in annual/fixed editors.
   injectClassic('./card-cycle-ui-v81.js?v=97', 'data-household-card-cycle-ui-v81');
-  injectClassic('./dashboard-bank-v81.js?v=81', 'data-household-dashboard-bank-v81');
+  injectClassic('./dashboard-bank-v81.js?v=273', 'data-household-dashboard-bank-v81');
   // v86 augments the existing v75 editor; v94 normalizes the final amount policy.
   injectClassic('./card-event-consistency-v86.js?v=255', 'data-household-card-event-consistency-v86');
   // v82 keeps only the import-review cleanup. Its one-off repayment flow UI is retired by the generic v83 account-transfer model.
   // v99: imported transaction-after/snapshot balances are authoritative; manual balances are fallback seeds only.
-  injectClassic('./account-transfer-v83.js?v=105', 'data-household-account-transfer-v83');
+  injectClassic('./account-transfer-v83.js?v=273', 'data-household-account-transfer-v83');
   // v84 adds direct edit/cancel actions to generated transfer events without adding another row renderer.
   injectClassic('./account-transfer-actions-v84.js?v=84', 'data-household-account-transfer-actions-v84');
   // v87 is the revolving forecast cap: known balance reaches zero => no further monthly revolving payment rows.
@@ -156,7 +156,7 @@
   // v97: JAL/DC with a known revolving payoff automatically use full-payment forecasting for spends on/after the projected payoff date.
   injectClassic('./revolving-to-full-v97.js?v=225', 'data-household-revolving-to-full-v97');
   // v102: imported balance_after is the actual current balance. Elapsed plans after the last import stay unverified and affect forecast only.
-  injectClassic('./cashflow-reconciliation-v102.js?v=247', 'data-household-cashflow-reconciliation-v102');
+  injectClassic('./cashflow-reconciliation-v102.js?v=273', 'data-household-cashflow-reconciliation-v102');
   // v135: final salary authority after all forecast wrappers; prevents partial salary deposits suppressing payroll.
   injectClassic('./cashflow-salary-canonical-v135.js?v=247', 'data-household-salary-canonical-v135');
   // v139: scope MDC statement purchases by physical card, not generic JAL card name.
@@ -170,7 +170,7 @@
   injectClassic('./handoff-audit-readonly-v141.js?v=141', 'data-household-handoff-audit-v141');
   injectClassic('./dcard-csv-import-v140.js?v=141', 'data-household-dcard-csv-v140');
   // v144: final PDF statement delta resolver; must load after all CSV wrappers.
-  injectClassic('./mdc-pdf-delta-v144.js?v=245', 'data-household-mdc-pdf-delta-v144');
+  injectClassic('./mdc-pdf-delta-v144.js?v=273', 'data-household-mdc-pdf-delta-v144');
   injectClassic('./mdc-cross-source-reconcile-v166.js?v=192', 'data-household-mdc-cross-source-v166');
   // v168: final owner of structured receipt CSV, after other CSV/PDF wrappers.
   injectClassic('./structured-expense-import-v168.js?v=192', 'data-household-structured-expense-v168');
@@ -186,6 +186,6 @@
   injectClassic('./wife-personal-reference-v205.js?v=205','data-household-wife-reference-v205');
   // v229: show newly imported transactions and reuse exactly the same 支出 editor.
   // Keep last so that every provider's importOne wrapper is already installed.
-  injectClassic('./import-postedit-v229.js?v=250','data-household-import-postedit-v229');
+  injectClassic('./import-postedit-v229.js?v=273','data-household-import-postedit-v229');
   // v92/v93 exact d-card overlay retired in v94.
 })();

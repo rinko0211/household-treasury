@@ -23,11 +23,13 @@
           <div class="title" style="margin-bottom:3px">資金繰り予測</div>
           <div class="tiny" id="cashflowChartCaptionV21">予定イベントを順に反映した残高予測</div>
         </div>
-        <span class="tag" id="cashflowChartHorizonV21">—</span>
+        <div class="controls"><label for="forecastHorizon">予測期間</label><span id="cashflowChartHorizonControlV273"></span><span class="tag" id="cashflowChartHorizonV21">—</span></div>
       </div>
       <div id="cashflowChartPlotV21" style="position:relative;min-height:270px;margin-top:8px"></div>
       <div id="cashflowChartStatsV21" class="form" style="margin-top:10px"></div>
       <div class="tiny" style="margin-top:8px">横軸は予定イベント順です。同日に複数予定があっても1イベントずつ横へ進みます。点をタップすると日付・内容・増減額・イベント後残高を確認できます。</div>`;
+    const horizon=document.getElementById('forecastHorizon');
+    if(horizon)card.querySelector('#cashflowChartHorizonControlV273').appendChild(horizon);
     grid.insertBefore(card,grid.firstChild);
   }
 

@@ -66,6 +66,13 @@ assert.equal(out.added,0,'Repeated PDF import adds nothing');
 assert.equal(out.duplicates,2);
 assert.equal(total(),7400);
 assert.equal(state.purchaseEvents.length,2,'Repeated import cannot duplicate');
+state.purchaseEvents[0].merchant_raw='取込後に編集した名称';
+state.purchaseEvents[0].original_amount=1820;
+state.purchaseEvents[0].billing_month='2027-01';
+out=context.parseMufg({text:pdfCsv()},{name:'renamed-statement.pdf'});
+assert.equal(out.added,0,'Renamed statement compares immutable PDF content after editing');
+assert.equal(out.duplicates,2);
+assert.equal(state.purchaseEvents[0].original_amount,1820,'Reimport preserves explicit edits');
 
 // Truly independent same-day cash purchase must never be silently absorbed.
 state={cashExpenses:[{id:'independent-cash',date:'2026-10-21',amount:1800,

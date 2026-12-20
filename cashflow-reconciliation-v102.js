@@ -616,39 +616,10 @@
     };
   }
 
-  function ensureUi() {
-    const grid=document.querySelector('#cashflow .grid');if(!grid)return null;
-    const legacy=$('cashflowRolloverCardV101');if(legacy)legacy.remove();
-    let card=$('cashflowReconciliationCardV102');
-    if(card)return card;
-    card=document.createElement('div');card.id='cashflowReconciliationCardV102';card.className='card full';
-    card.innerHTML='<div class="title">実績・予定の照合 <span class="tag">v105</span></div><div class="controls" style="margin-bottom:8px"><button type="button" class="btn secondary" id="reconcileNowV104">整合修復を実行</button></div><div id="cashflowReconciliationSummaryV102"></div><details style="margin-top:8px"><summary class="tiny">過去予定の照合結果を表示</summary><div id="cashflowReconciliationRowsV102" style="margin-top:8px"></div></details>';
-    card.querySelector('#reconcileNowV104').onclick=()=>{
-      window.__treasuryLoadedStateNeedsRebuild=true;
-      const r=reconcile({persist:true,refresh:true,rebuildDerived:true});
-      const recovered=Number(r.salvage?.recovered)||0,archived=Number(r.archivedEvents)||0;
-      window.setTreasurySaveStatus?.(`整合修復済み · 原記録 ${recovered}件復旧 · 過去イベント ${archived}件整理`);
-    };
-    const mobile=$('mobileCashflowV60');
-    if(mobile&&mobile.parentElement===grid)mobile.after(card);else grid.prepend(card);
-    return card;
-  }
-
   function refreshUi() {
-    const st=stateNow(),now=today(),model=ensureModel(st),{anchor,rows}=activeElapsed(st,now);
-    const actual=currentBalanceFromState(st,now),delta=rows.reduce((a,x)=>a+Number(x.amount||0),0),planning=planningStartBalanceFromState(st,now);
-    const rec=model.lastReconciliation||{matched:0,absorbed:0,awaiting:rows.length,actualTransactions:mainBankRows(st).length};
-    const imported=latestImportedAnchor(st);
-    const card=ensureUi(),summary=$('cashflowReconciliationSummaryV102'),host=$('cashflowReconciliationRowsV102');
-    if(card&&summary)summary.innerHTML=`<div class="row"><div><b>記録残高（確定・手動）</b><div class="tiny">${esc(String(st.settings?.cashAsOf||now))} · 記録された残高（予測開始額とは異なる場合があります）</div></div><b class="amt">${yen(actual)}</b></div>${imported?`<div class="row"><div><span>銀行CSV最終確認</span><div class="tiny">${esc(imported.date)} · ${esc(imported.label)}</div></div><b class="amt">${yen(imported.balance)}</b></div>`:''}<div class="row"><span>CSV以降の未照合予定（参考）</span><b class="amt ${delta<0?'bad':delta>0?'good':''}">${delta>0?'+':''}${yen(delta)}</b></div><div class="row"><span>推定残高（本日開始時点）</span><b class="amt">${yen(planning)}</b></div><div class="tiny" style="margin-top:6px">将来予測は残高基準日から今日までの未照合予定を繰り越して開始します。給与も未確認の予定として予測にのみ繰り越します。銀行CSV等で残高を更新すると、基準日以前の予定は再計上しません。</div><div class="tiny" style="margin-top:6px">照合: 実績一致 ${Number(rec.matched)||0}件 · 残高に包含 ${Number(rec.absorbed)||0}件 · 未照合 ${Number(rec.awaiting)||0}件 · 照合済み履歴 ${Number(rec.archivedTotal)||0}件 · 復旧原記録 ${Number(rec.recoveredEvidence)||0}件 · 銀行実績 ${Number(rec.actualTransactions)||0}件</div>`;
-    if(host){
-      const recent=[...(model.history||[])].filter(x=>x.date<now).slice(-40).reverse();
-      host.innerHTML=recent.length?recent.map(x=>{
-        const status=x.status==='MATCHED_ACTUAL'?`実績一致 ${esc(x.actual_date||'')} · ${esc(x.actual_description||'銀行明細')}`:x.status==='AWAITING_IMPORT'?'未照合 · 次回CSV待ち（実残高には未反映）':'最新実績残高に包含 · 個別明細は未一致';
-        return `<div class="row"><div><b>${esc(x.name||'予定')}</b><div class="tiny">${esc(x.date)} · ${status}</div></div><b class="amt ${Number(x.amount)<0?'bad':'good'}">${Number(x.amount)>0?'+':''}${yen(x.amount)}</b></div>`;
-      }).join(''):'<div class="muted">まだ照合対象の過去予定はありません。</div>';
-    }
     if($('dashboard')?.classList?.contains('active')){
+      const st=stateNow(),now=today();
+      const actual=currentBalanceFromState(st,now),planning=planningStartBalanceFromState(st,now);
       if(typeof window.updateBankBalanceKpiV237==='function')window.updateBankBalanceKpiV237(actual,planning,balanceAnchorDate(st,now),now);
       else {const kpi=$('kpiCash');if(kpi)kpi.textContent=yen(actual);}
     }
@@ -682,8 +653,7 @@
     };
   }
 
-  document.addEventListener('click',e=>{if(e.target.closest?.('[data-page="cashflow"],[data-page="dashboard"]'))schedule(40)},false);
-  window.addEventListener('treasury:pagechange',()=>schedule(60));
+  window.addEventListener('treasury:pagechange',e=>{if(e.detail?.page==='dashboard')refreshUi()});
   window.addEventListener('pageshow',()=>schedule(80));
   window.addEventListener('focus',()=>schedule(100));
 

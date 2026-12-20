@@ -342,12 +342,15 @@
   }
   function nextAfterSave(ctx,next){
     if(next&&findRecord(stateNow(),next.kind,next.id))
-      openTransactionEditor(next.kind,next.id,ctx?.source==='imports'?{inlineHost:ctx.host}:null);
+      {
+        if(ctx?.source==='imports')window.householdImportPostEditV229?.open(next.kind,next.id);
+        else openTransactionEditor(next.kind,next.id);
+      }
   }
   function ensureTransactionEditor(){
     let m=$('transactionEditorV108');if(m)return m;m=document.createElement('div');m.id='transactionEditorV108';m.style.cssText=EDITOR_OVERLAY_STYLE;
     m.innerHTML=`<div class="card v208-edit-dialog" style="max-width:720px;margin:5vh auto"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><div class="title" id="transactionEditorTitleV108" style="margin:0"></div><div class="tiny" id="transactionEditorMetaV108"></div></div><button type="button" class="btn secondary" data-v108-tx-close>閉じる</button></div><div id="transactionEditorRawV110"></div><div class="form v208-editor-form" style="gap:8px;margin-top:12px"><div class="field"><label>お金の性質</label><select id="transactionEditorEconV108">${ECON.map(x=>`<option value="${x}">${ECON_LABEL[x]}</option>`).join('')}</select></div><div class="field"><label>支出区分（通常・特別・ボーナス）</label><select id="transactionEditorSpendV108"><option value="NORMAL">通常費</option><option value="SPECIAL">特別費</option><option value="BONUS_WINTER">ボーナス（冬・11〜5月）</option><option value="BONUS_SPRING">ボーナス（春・6〜12月）</option></select></div><div class="field"><label>支出区分（固定費・変動費・個人費）</label><select id="transactionEditorNatureV159"><option value="AUTO">自動判定</option><option value="FIXED">固定費</option><option value="VARIABLE">変動費</option><option value="PERSONAL">個人費</option><option value="REVIEW">未確定・要確認</option></select></div><div class="field" id="transactionEditorPersonalOwnerFieldV193" style="display:none"><label>個人費の対象</label><select id="transactionEditorPersonalOwnerV193"><option value="">妻・本人を選択</option><option value="wife">妻</option><option value="self">本人</option></select></div><div class="field" id="transactionWifeReferenceFieldV248" hidden><label><input type="checkbox" id="transactionWifeReferenceV248"> 参考扱い（支出計上0円）</label></div><div class="field"><label>カテゴリ</label><select id="transactionEditorCatV108"></select></div><div class="field"><label>サブカテゴリ</label><select id="transactionEditorSubV108"></select></div><div class="field" id="transactionEditorTopupFieldV165" style="display:none"><label>チャージ・資金移動の確認</label><select id="transactionEditorTopupV165"><option value="PENDING">保留（要確認のまま）</option><option value="EXPENSE">買い物・支出と確認</option><option value="TRANSFER">チャージ・資金移動と確認（支出から除外）</option></select></div></div><div class="note" style="margin-top:10px">自分の口座間移動やカード支払用の資金移動は「資金移動」にすると、支出集計から除外されます。</div><p id="transactionSaveFeedbackV184" role="alert" class="note" style="margin-top:10px" hidden></p><div class="controls" style="margin-top:12px"><button type="button" class="btn" data-v108-tx-save>明細を保存</button><label class="tiny"><input type="checkbox" id="transactionRememberV248"> 次回も同じ利用先に分類を適用</label></div></div>`;
-    document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.closest?.('[data-v108-tx-close]'))closeTransactionEditor();if(e.target.closest?.('[data-v108-tx-save]'))saveTransactionEditor(!!$('transactionRememberV248')?.checked,false);if(e.target.closest?.('[data-v108-tx-remember]'))saveTransactionEditor(true,false)});$('transactionEditorRawV110').addEventListener('change',e=>{if(['transactionCashCardMasterV178','transactionRawDateV110'].includes(e.target?.id))refreshCashCardHint()});$('transactionEditorEconV108').addEventListener('change',syncTransactionEditor);$('transactionEditorNatureV159').addEventListener('change',syncTransactionEditor);$('transactionEditorSpendV108').addEventListener('change',syncTransactionEditor);$('transactionEditorPersonalOwnerV193').addEventListener('change',syncTransactionEditor);$('transactionEditorCatV108').addEventListener('change',()=>{
+    document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.closest?.('[data-v108-tx-close]'))closeTransactionEditor();if(e.target.closest?.('[data-v108-tx-save]'))saveTransactionEditor(!!$('transactionRememberV248')?.checked,true);if(e.target.closest?.('[data-v108-tx-remember]'))saveTransactionEditor(true,false)});$('transactionEditorRawV110').addEventListener('change',e=>{if(['transactionCashCardMasterV178','transactionRawDateV110'].includes(e.target?.id))refreshCashCardHint()});$('transactionEditorEconV108').addEventListener('change',syncTransactionEditor);$('transactionEditorNatureV159').addEventListener('change',syncTransactionEditor);$('transactionEditorSpendV108').addEventListener('change',syncTransactionEditor);$('transactionEditorPersonalOwnerV193').addEventListener('change',syncTransactionEditor);$('transactionEditorCatV108').addEventListener('change',()=>{
     $('transactionEditorSubV108').innerHTML=subOptions($('transactionEditorCatV108').value,$('transactionEditorSubV108').value);
     if($('transactionEditorCatV108').value==='PERSONAL'&&$('transactionEditorNatureV159').value==='AUTO'){
       $('transactionEditorNatureV159').value='PERSONAL';syncTransactionEditor();
@@ -375,7 +378,8 @@
     const entries=[...$('semanticTransactionRowsV48')?.querySelectorAll?.('[data-v110-tx-detail]')||[]]
       .filter(el=>['purchase','cash','cash_expense'].includes(el.dataset.v110Kind));
     const at=entries.findIndex(el=>el.dataset.v110Kind===String(kind)&&el.dataset.v110Id===String(id));
-    const next=at>=0?entries[at+1]:null;
+    const st=stateNow();
+    const next=at>=0?entries.slice(at+1).find(el=>!findRecord(st,el.dataset.v110Kind,el.dataset.v110Id)?.transaction_reviewed_v273):null;
     return {source:'transactions',scrollY:Number(window.scrollY??window.pageYOffset)||0,
       next:next?{kind:next.dataset.v110Kind,id:next.dataset.v110Id}:null};
   }
@@ -550,6 +554,7 @@
     }
     if(kind!=='cash_expense'){if(remember)setRememberRule(st,kind,o,name,actions);else disableConflictingRules(st,kind,o,name,actions)}
     const editContext=m._editContext;
+    o.transaction_reviewed_v273=true;
     const nextRecord=advance?editContext?.next:null;
     st.reviewQueue=(st.reviewQueue||[]).filter(q=>norm(q.merchant||q.description||'')!==norm(name));
     try{

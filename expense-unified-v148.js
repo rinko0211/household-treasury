@@ -435,7 +435,12 @@ function render(){
    .reduce((sum,x)=>sum+n(x.amount),0);
  const ordinary=usage.ordinary-(personal?.matchedOrdinary||0)-allocatedNormal;
  const total=all.reduce((v,g)=>v+g.amount,0);
- const income=economic?(specialView?usage.byKind.income.filter(x=>x.bonusPeriod===bonusSelection).reduce((v,x)=>v+n(x.amount),0):n(usage.income)-n(usage.bonusIncome)):usage.income;
+ const normalSummary=economic&&!specialView;
+ const rawSalaryBasis=st.settings?.expenseSalaryBasisByMonth?.[month];
+ const salaryBasis=normalSummary&&Number.isSafeInteger(rawSalaryBasis)&&rawSalaryBasis>=0?rawSalaryBasis:null;
+ const salaryActual=normalSummary?usage.byKind.income.filter(row=>row.incomeKind==='salary').reduce((sum,row)=>sum+n(row.amount),0):0;
+ const reportedIncome=economic?(specialView?usage.byKind.income.filter(x=>x.bonusPeriod===bonusSelection).reduce((v,x)=>v+n(x.amount),0):n(usage.income)-n(usage.bonusIncome)):usage.income;
+ const income=salaryBasis===null?reportedIncome:reportedIncome-salaryActual+salaryBasis;
  const visibleRow=x=>specialView?x.bonusPeriod===bonusSelection:!x.bonusPeriod;
  const visibleFlags=economic?usage.flags.filter(visibleRow):[];
  const difference=income-total,ratio=income>0?(economic&&!specialView?scopedBuckets(all,false).reduce((v,g)=>v+g.amount,0):total)*100/income:null;
@@ -472,13 +477,14 @@ function render(){
  html+='<div class="hub-card">'+
  '<div class="hub-overview">'+
  (economic&&!specialView?[
- ['収入（ボーナス除く）',income],['支出全体',surplus.expense],['投資額',surplus.investment],['名目収支',surplus.nominal],['実質収支',surplus.real]
+ [salaryBasis===null?'収入（ボーナス除く）':'収入（給与の基準額を使用）',income],['支出全体',surplus.expense],['投資額',surplus.investment],['名目収支',surplus.nominal],['実質収支',surplus.real]
  ].map(([label,value],index)=>'<div class="hub-totals"><span>'+label+'</span><b>'+yen(value)+'</b>'+
  (index===1?'<small class="hub-breakdown">内訳：通常 '+yen(surplus.ordinary)+' ／ 特別 '+yen(surplus.special)+'</small>':'')+'</div>').join(''): '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
  '<div class="hub-totals hub-balance"><span>'+(economic?(specialView?'ボーナス残額':'通常収支'):'確認済み入金との差（口座移動を含む）')+'</span>'+
  '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>')+
  '</div>'+
  '<div class="hub-muted">'+(economic?'実際に購入・使用した金額と、消費ではないローン・投資拠出を分離':'銀行口座から実際に出金された金額。消費・生活費の統計ではありません')+'</div>'+
+ (normalSummary?'<details class="hub-muted"><summary>この月の給与基準額</summary><label>基準額（円） <input type="number" min="0" step="1" inputmode="numeric" id="expenseSalaryBasisV273" value="'+(salaryBasis??'')+'"></label> <button type="button" class="btn secondary" id="expenseSalaryBasisSaveV273">保存</button><p>空欄で保存すると銀行実績に戻ります。</p></details>':'')+
  (economic&&!specialView?'':'<div class="hub-totals"><span>'+(economic?'賞与入金（銀行実績）':'確認済み収入')+'</span><b>'+yen(income)+'</b></div>')+
  (specialView?'<p class="hub-muted">指定した賞与とボーナス区分の実績のみ。通常の特別費は含めません。11・12月は冬を既定とし、明細編集で春を選択できます。使途予約とは別です。</p>':'')+
  '<div class="hub-tablehead"><span>'+ (economic?'消費・資金用途':'銀行引落・資金移動') +'</span><span>金額</span></div>';
@@ -667,6 +673,17 @@ function bind(root,reviewFlags=[],reviewState=null){
  date?.addEventListener('change',()=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(date.value)){
    month=date.value;openBucket='';openCategory='';openSubcategory='';render();
  }});
+ $('expenseSalaryBasisSaveV273')?.addEventListener('click',()=>{
+   const value=$('expenseSalaryBasisV273')?.value.trim();
+   const amount=Number(value);
+   if(value===undefined||!Number.isSafeInteger(amount)||amount<0)return window.alert('給与基準額を確認してください。');
+   const next=stateNow();
+   next.settings={...next.settings,expenseSalaryBasisByMonth:{...next.settings?.expenseSalaryBasisByMonth}};
+   if(value==='')delete next.settings.expenseSalaryBasisByMonth[month];
+   else next.settings.expenseSalaryBasisByMonth[month]=amount;
+   try{window.replaceTreasuryState(next);render()}
+   catch(e){window.alert('給与基準額を保存できませんでした。')}
+ });
  $('hubPrevV148')?.addEventListener('click',()=>{month=engine().addMonth(month,-1);openBucket='';openCategory='';openSubcategory='';render()});
  $('hubNextV148')?.addEventListener('click',()=>{month=engine().addMonth(month,1);openBucket='';openCategory='';openSubcategory='';render()});
  root.querySelectorAll('[data-hub-bucket]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -698,8 +715,12 @@ function captureEditContext(kind,id){
  const root=$('expenseHubV148'),page=$('expenses');
  if(!root||!page?.classList?.contains('active'))return null;
  const all=[...root.querySelectorAll('[data-hub-edit]')];
+ const st=stateNow();
+ const edited=new Set([...(st.purchaseEvents||[]).filter(r=>r.transaction_reviewed_v273||r.user_reviewed_v108).map(r=>'purchase:'+r.purchase_id),
+   ...(st.cashTransactions||[]).filter(r=>r.transaction_reviewed_v273||r.user_reviewed_v108).map(r=>'cash:'+r.id),
+   ...(st.cashExpenses||[]).filter(r=>r.transaction_reviewed_v273||r.user_reviewed_v108).map(r=>'cash_expense:'+r.id)]);
  const index=all.findIndex(el=>el.dataset.hubEdit===String(kind)&&el.dataset.hubEditid===String(id));
- const next=index>=0&&index+1<all.length?all[index+1]:null;
+ const next=index>=0?all.slice(index+1).find(el=>!edited.has(el.dataset.hubEdit+':'+el.dataset.hubEditid)):null;
  const anchor=root.querySelector?.('[data-hub-bucket][aria-expanded="true"]');
  const rect=anchor?.getBoundingClientRect?.();
  const scrollY=Number(window.scrollY??window.pageYOffset);
@@ -731,8 +752,13 @@ function boot(){
  window.addEventListener('treasury:pagechange',e=>{if(e?.detail?.page==='expenses')render()});
  window.addEventListener('treasury:expenses-imported',()=>{if($('expenses')?.classList.contains('active'))render()});
  window.addEventListener('household:family-budget-updated',()=>{if($('expenses')?.classList.contains('active'))render()});
- window.addEventListener('pageshow',()=>{if($('expenses')?.classList.contains('active'))render()});
- window.addEventListener('focus',()=>{if($('expenses')?.classList.contains('active'))render()});
+ let refreshFrame;
+ const refreshVisible=()=>{
+   if(!$('expenses')?.classList.contains('active')||refreshFrame)return;
+   refreshFrame=window.requestAnimationFrame(()=>{refreshFrame=null;if($('expenses')?.classList.contains('active'))render()});
+ };
+ window.addEventListener('pageshow',refreshVisible);
+ window.addEventListener('focus',refreshVisible);
  if($('expenses')?.classList.contains('active'))render();
 }
 window.householdExpenseUnifiedV148={monthlySurplus,mount,render,calculate,usageBuckets,subgroups,categoryGroups,orderDetailsByUsageDay,rowDetails,fixedReference,seasonalReference,budgetReference,masterNature,loanReference,captureEditContext,restoreEditContext,scopedBuckets,bonusBuckets,getSelection:()=>({cycle,lens,scope,bonusSelection,month,openBucket,openCategory,openSubcategory})};

@@ -239,7 +239,7 @@
     const st=stateNow(),transfers=[...ensureState(st).accountTransfersV83].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
     thost.innerHTML=`<div class="row"><span>把握済み残高合計</span><b>${yen(currentKnown)} → ${yen(projectedKnown)}</b></div>`+(transfers.length?transfers.map(t=>`<div class="v83-transfer-row"><div style="min-width:0"><b>${esc(t.name||'資金移動')}</b><div class="tiny">${esc(t.date||'')} · ${esc(t.from_account_name||'')} → ${esc(t.to_account_name||'')} · ${String(t.recurring||'NONE')==='NONE'?'単発':String(t.recurring)==='MONTHLY'?'毎月':'毎年'}</div>${t.note?`<div class="tiny">${esc(t.note)}</div>`:''}</div><div style="text-align:right"><b class="amt">${yen(Math.abs(Number(t.amount)||0))}</b><div class="controls" style="margin-top:5px;justify-content:flex-end"><button type="button" class="btn secondary" data-v83-transfer-edit="${esc(t.id)}">編集</button><button type="button" class="btn danger" data-v83-transfer-del="${esc(t.id)}">削除</button></div></div></div>`).join(''):'<div class="muted" style="padding:8px 0">資金移動予定なし</div>');
   }
-  function render(){ensureDashboard();ensureCashflowButton();retireLegacyTransferChoice();renderDashboard()}
+  function render(){ensureCashflowButton();retireLegacyTransferChoice()}
   function scheduleRender(ms=100){clearTimeout(renderTimer);renderTimer=setTimeout(render,ms)}
 
   document.addEventListener('click',e=>{if(e.target.closest?.('[data-page="dashboard"],[data-page="cashflow"],#futureAddV37'))scheduleRender(80)},false);

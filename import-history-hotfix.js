@@ -100,25 +100,8 @@
     return {cash,asOf,institutions,source,manualTotalActive};
   }
 
-  function ensureBankBreakdownUi(){
-    if(document.getElementById('bankBalanceBreakdown'))return;
-    const assets=document.getElementById('assets');const host=assets?.closest('.card');if(!host)return;
-    const card=document.createElement('div');card.className='card full';card.id='bankBalanceBreakdownCard';
-    card.innerHTML='<div class="title">銀行残高</div><div id="bankBalanceBreakdown"><div class="muted">銀行CSVを取り込むと金融機関別残高を表示します。</div></div>';
-    host.parentElement.insertBefore(card,host);
-  }
-  function formatYen(n){try{if(typeof yen==='function')return yen(n)}catch{}return new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(Number(n)||0)}
-  function renderBankBreakdown(latest=computeLatestBankState()){
-    ensureBankBreakdownUi();const box=document.getElementById('bankBalanceBreakdown');if(!box)return;
-    const cashLabel=document.getElementById('kpiCash')?.parentElement?.querySelector('.muted');if(cashLabel)cashLabel.textContent='銀行残高 合計';
-    if(!latest){box.innerHTML='<div class="muted">銀行CSVを取り込むと金融機関別残高を表示します。既存の合計額から銀行別残高は推測しません。</div>';return}
-    const rows=latest.institutions.map(x=>`<div class="row"><div><b>${x.label}</b><div class="tiny">${x.asOf} 時点 · ${x.balanceSource==='manual_account'?'手入力':x.legacy?'旧楽天取込から救済':'CSV'}</div></div><span class="amt">${formatYen(x.balance)}</span></div>`).join('');
-    const totalNote=latest.manualTotalActive?'Settingsの手入力現在残高を優先':'各口座の最新日付を比較して合算';
-    box.innerHTML=`${rows}<div class="row"><div><b>現在残高</b><div class="tiny">${totalNote}</div></div><span class="amt good">${formatYen(latest.cash)}</span></div>`;
-  }
-
   function repairCurrentCash({persist=true}={}){
-    const latest=computeLatestBankState();if(!latest){renderBankBreakdown(null);return null}
+    const latest=computeLatestBankState();if(!latest)return null
     const changed=Number(state.settings?.cash)!==latest.cash||Number(state.assets?.bank)!==latest.cash||String(state.settings?.cashAsOf||'')!==String(latest.asOf||'');
     state.settings=state.settings||{};state.assets=state.assets||{};
     state.settings.cash=latest.cash;
@@ -128,8 +111,7 @@
     state.bankInstitutionBalances=Object.fromEntries(latest.institutions.map(x=>[x.key,{source:x.source,label:x.label,balance:x.balance,asOf:x.asOf,legacy:!!x.legacy}]));
     // 旧 account-based キャッシュは今後の誤用を防ぐため削除。既存残高からの口座推測はしない。
     delete state.bankAccountBalances;
-    renderBankBreakdown(latest);
-    if(persist&&changed){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}try{originalRender?.()}catch{}renderBankBreakdown(latest)}
+    if(persist&&changed){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}try{originalRender?.()}catch{}}
     return latest;
   }
 
@@ -143,10 +125,9 @@
     const originalSave=save;save=function(){repairCurrentCash({persist:false});state.updatedAt=new Date().toISOString();return originalSave()};
   }
   const originalRender=typeof render==='function'?render:null;
-  if(originalRender){render=function(){originalRender();renderBankBreakdown()}}
   if(typeof window.replaceTreasuryState==='function'){
     const originalReplace=window.replaceTreasuryState;window.replaceTreasuryState=function(next){const result=originalReplace(next);if(result===false)return false;const latest=repairCurrentCash({persist:true});if(latest&&window.setTreasurySaveStatus)window.setTreasurySaveStatus(`銀行合計を更新 (${latest.asOf})`);return result};
   }
   window.repairTreasuryBankBalances=()=>repairCurrentCash({persist:true});
-  const repaired=repairCurrentCash({persist:true});renderBankBreakdown(repaired);if(repaired&&window.setTreasurySaveStatus)window.setTreasurySaveStatus(`銀行合計を更新 (${repaired.asOf})`);
+  const repaired=repairCurrentCash({persist:true});if(repaired&&window.setTreasurySaveStatus)window.setTreasurySaveStatus(`銀行合計を更新 (${repaired.asOf})`);
 })();

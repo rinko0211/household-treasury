@@ -15,8 +15,8 @@ assert.match(css,/#treasuryHeaderActionsV180>\.tab,/);
 assert.match(app,/window\.addEventListener\('treasury:pagechange',render\)/);
 assert.match(app,/if\(active==='cashflow'\)/);
 assert.match(app,/const f90=forecast\(90\)/);
-assert.match(app,/const forecastAt=limit=>/);
-assert.equal((app.match(/eventsBody'\)\.innerHTML/g)||[]).length,1);
+assert.doesNotMatch(app,/kpiMonthEnd/,'Removed summary does not run a second calculation');
+assert.equal((app.match(/eventsBody'\)\.innerHTML/g)||[]).length,0);
 assert.ok(!app.includes('f90=forecast(90),f=horizon===90?f90:forecast(horizon)'));
 // Published HTML and PWA match; PDF binary assets are kept but loaded lazily.
 assert.match(sw,/const PRECACHE=CORE\.filter\(path=>/);

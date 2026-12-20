@@ -177,7 +177,8 @@
   };
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshForNewDay()});
   window.addEventListener('focus',refreshForNewDay);
-  setInterval(refreshForNewDay,60000);
+  // Visibility/focus and navigation refresh are sufficient; avoid waking the app every minute while idle.
+
   window.addEventListener('treasury:pagechange',e=>{if(e.detail?.page==='cashflow')renderCashflowChart()});
   window.renderCashflowChartV21=renderCashflowChart;
   try{renderCashflowChart()}catch(e){console.error('cashflow chart v21',e)}

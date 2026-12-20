@@ -48,7 +48,8 @@
         node.style.removeProperty('display');
       }else node.remove();
     }
-    // The full bonus reservation editor is a separate home card. Do not keep\n    // an empty legacy bonus-summary tile inside the Phase 8 grid.\n    const planning=$('dashboardPlanningV79');
+    // The full bonus reservation editor is a separate home card.
+    const planning=$('dashboardPlanningV79');
     if(planning){
       for(const node of [...planning.children]){
         if(!node.querySelector('#dashAnnualV79')&&!node.querySelector('#dashFlowV79'))

@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const nodes=new Map(),events={},tasks=new Map();let active='expenses',stateReads=0,forecasts=0,generations=0,serial=0;
-const create=id=>({id,style:{},hidden:false,innerHTML:'',textContent:'',classList:{contains:c=>c==='active'&&active===id},addEventListener(){},querySelector(){return null}});
+const create=id=>({id,style:{},hidden:false,innerHTML:'',textContent:'',classList:{contains:c=>c==='active'&&active===id},addEventListener(){},querySelector(){return null},querySelectorAll(){return []}});
 for(const id of ['dashboard','settings','expenses','dashboardPhase8V39','phase10FixedCardV41','phase10AnnualCardV41','phase10FlowCardV41','phase10FixedSummaryV41','phase10FixedRowsV41','p10AnnualSummaryV41','p10AnnualRowsV41','p10FlowNowV41','p10FlowRowsV41','dashboardDecisionV39','dashboardMonthV39','dashboardObligationsV39','dashboardUpcomingV39','dashboardAlertsV39'])nodes.set(id,create(id));
 const fixture={settings:{cash:100000},masters:{fixedExpenses:[],liabilities:[]},assets:{},events:[],cashTransactions:[],purchaseEvents:[]};
 const document={readyState:'loading',getElementById:id=>nodes.get(id)||null,querySelector:()=>null,addEventListener:(n,fn)=>(events['doc:'+n]??=[]).push(fn)};

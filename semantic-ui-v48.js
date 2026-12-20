@@ -652,14 +652,6 @@
     const body=$('eventsBody');if(!body||typeof forecast!=='function')return;const horizon=Number($('forecastHorizon')?.value)||90,f=forecast(horizon);const th=body.closest('table')?.querySelector('thead tr');if(th&&th.children[2])th.children[2].textContent='家計上の扱い';
     body.innerHTML=f.rows.map(e=>`<tr><td>${esc(e.date||'')}</td><td>${esc(e.name||'')}</td><td>${esc(semanticLabel(e))}</td><td class="${Number(e.amount)<0?'bad':Number(e.amount)>0?'good':''}">${Number(e.amount)>0?'+':''}${yen(e.amount)}</td><td>${yen(e.balance)}</td><td>${e.generated?'':`<button class="btn secondary" onclick="delEvent('${esc(e.id)}')">削除</button>`}</td></tr>`).join('')
   }
-  function dashboardTotals(st){return sem()?.monthEconomicTotals?.()||{ordinary:0,special:0,investment:0,debt:0,transfer:0,income:0}}
-  function renderDashboardSemantic(){
-    const st=stateNow(),t=dashboardTotals(st),month=$('dashboardMonthV39');if(month)month.innerHTML=`<div class="row"><span>通常支出</span><b>${yen(t.ordinary)}</b></div><div class="row"><span>特別費</span><b>${yen(t.special)}</b></div><div class="tiny" style="margin-top:8px">以下は「支出」ではなく資金の性質です。</div><div class="row"><span>投資</span><b>${yen(t.investment)}</b></div><div class="row"><span>借入返済</span><b>${yen(t.debt)}</b></div><div class="row"><span>資金移動</span><b>${yen(t.transfer)}</b></div><div class="controls" style="margin-top:8px"><button class="btn secondary" data-dashboard-go="transactions">明細を見る</button></div>`;
-    let upcoming=[];try{upcoming=generated(180).slice(0,8)}catch{}const up=$('dashboardUpcomingV39');if(up)up.innerHTML=(upcoming.length?upcoming.map(e=>`<div class="row" style="align-items:flex-start"><div><b>${esc(e.name||'予定')}</b><div class="tiny">${esc(e.date||'')} · ${esc(semanticLabel(e))}</div></div><b class="amt ${Number(e.amount)<0?'bad':Number(e.amount)>0?'good':''}">${Number(e.amount)>0?'+':''}${yen(e.amount)}</b></div>`).join(''):'<div class="muted">6か月以内の予定なし</div>')+`<div class="controls" style="margin-top:8px"><button class="btn secondary" data-dashboard-go="cashflow">Cash Flowを見る</button></div>`;
-    const ob=$('dashboardObligationsV39'),sched=window.householdAnnualReserveScheduleV41?.();if(ob&&sched){const current=sched.months?.[0],reserve=Number(sched.totals?.[current]||0),liab=(st.masters?.liabilities||[]).filter(x=>x.active!==false).reduce((a,x)=>a+Math.max(0,Number(x.balance??x.referenceBalance??0)||0),0);ob.innerHTML=`<div class="row"><span>今月の年払い積立</span><b>${yen(reserve)}</b></div><div class="row"><span>負債マスタ参考合計</span><b>${yen(liab)}</b></div><div class="tiny" style="margin-top:8px">年払い積立はボーナス配分を含む現在の積立プランを使用します。</div><div class="controls" style="margin-top:8px"><button class="btn secondary" data-dashboard-go="settings">予定・負債を管理</button></div>`}
-    const alerts=$('dashboardAlertsV39');if(alerts){const rev=reviewRows(st).length,unknown=(st.events||[]).filter(e=>String(e.date||'')>=new Date().toISOString().slice(0,10)&&(e.amount===null||e.amount===''||!Number.isFinite(Number(e.amount)))).length,issues=[];if(rev)issues.push(`分類の要確認 ${rev}件`);if(unknown)issues.push(`金額未定の予定 ${unknown}件`);const cardMissing=(st.masters?.fixedExpenses||[]).filter(m=>m.active!==false&&String(m.paymentRoute||m.payment_route)==='CARD'&&!m.paymentCard).length;if(cardMissing)issues.push(`支払カード未指定のカード固定費 ${cardMissing}件`);alerts.innerHTML=issues.length?issues.map(x=>`<div class="note warn" style="margin-bottom:8px">${esc(x)}</div>`).join(''):'<div class="note good">主要な要確認事項はありません。</div>'}
-    ['kpiNet','kpiCash','kpiLow','kpiInvest','nextEvents','safety'].forEach(id=>{const c=$(id)?.closest('.card');if(c)c.style.display='none'});
-  }
   function patchCardDetails(){document.querySelectorAll('#cardClaimsRowsV46 .row .tiny').forEach(el=>{if(el.dataset.v48Patched)return;el.dataset.v48Patched='1'})}
   function renderAll(){
     // Replacing rows mutates the observed app tree. Do not schedule another
@@ -670,7 +662,6 @@
       if($('transactions')?.classList.contains('active')){renderTransactions();renderReview();patchCardDetails()}
       if($('settings')?.classList.contains('active')){renderFixed();renderCardSettings()}
       if($('cashflow')?.classList.contains('active'))renderCashflowTable();
-      if($('dashboard')?.classList.contains('active'))renderDashboardSemantic();
     }
     finally{const main=document.querySelector('main.app');if(observer&&main)observer.observe(main,{childList:true,subtree:true})}
   }

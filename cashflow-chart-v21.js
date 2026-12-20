@@ -43,7 +43,16 @@
     });
   }
   function ensureCashflowChart(){
-    if(document.getElementById('cashflowForecastChartV21')) return;
+    const existing=document.getElementById('cashflowForecastChartV21');
+    if(existing){
+      // Other legacy renderers may move or hide this card. Restore its
+      // location/visibility without recreating the graph or its controls.
+      const parent=document.querySelector('#cashflow .grid');
+      if(parent&&existing.parentElement!==parent)parent.prepend(existing);
+      existing.hidden=false;
+      existing.style.removeProperty('display');
+      return;
+    }
     const grid=document.querySelector('#cashflow .grid');
     if(!grid) return;
     const card=document.createElement('div');
@@ -180,6 +189,12 @@
   // Visibility/focus and navigation refresh are sufficient; avoid waking the app every minute while idle.
 
   window.addEventListener('treasury:pagechange',e=>{if(e.detail?.page==='cashflow')renderCashflowChart()});
+  // Navigation tabs in index.html do not always emit treasury:pagechange.
+  // Explicitly render when the cash-flow tab is opened, including on iOS.
+  document.addEventListener('click',e=>{
+    if(e.target.closest?.('nav.tabs [data-page="cashflow"]'))
+      setTimeout(()=>{try{renderCashflowChart()}catch(err){console.error('cashflow chart navigation',err)}},0);
+  });
   window.renderCashflowChartV21=renderCashflowChart;
   try{renderCashflowChart()}catch(e){console.error('cashflow chart v21',e)}
 })();

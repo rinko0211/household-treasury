@@ -13,9 +13,31 @@
     grid.prepend(card);
     return true;
   }
+  // Remove obsolete presentation cards only; never touch the forecast model
+  // or the dedicated three-scenario bank chart on the cashflow page.
+  function pruneLegacyPanels(){
+    const dashboard=$('dashboard');
+    const cashflow=$('cashflow');
+    const oldTitles=/実質余裕フロー|資金繰りサマリー/;
+    const oldTags=/\\bv105\\b/i;
+    for(const root of [dashboard,cashflow]){
+      if(!root)return;
+      for(const card of root.querySelectorAll('.card')){
+        if(card.id==='cashflowForecastChartV21'||card.id==='dashboardPhase8V39')continue;
+        const title=card.querySelector(':scope > .title, :scope > div > .title');
+        const label=title?.textContent?.trim()||'';
+        if(oldTitles.test(label)||oldTags.test(label)||
+           (/Phase\\s*7/i.test(label)&&/資金繰り予測/.test(label))||
+           (root===dashboard&&/^銀行残高(?:\\s|$)/.test(label))){
+          card.remove();
+        }
+      }
+    }
+  }
   function renderDashboard(){
     if(!$('dashboard')?.classList?.contains('active')||!ensureUi())return;
     window.householdPlanningUiV79?.renderDashboard79?.();
+    pruneLegacyPanels();
     const grid=$(CARD_ID)?.querySelector('.grid');
     if(!grid)return;
     // Retain exactly the two planning panels and the independently managed
@@ -38,6 +60,8 @@
     renderDashboard();
     window.addEventListener('treasury:pagechange',e=>{if(e?.detail?.page==='dashboard')renderDashboard()});
     window.renderDashboardV39=renderDashboard;
+    document.addEventListener('click',e=>{if(e.target.closest?.('[data-page="dashboard"],[data-page="cashflow"]'))setTimeout(pruneLegacyPanels,180)});
+    window.addEventListener('pageshow',()=>setTimeout(pruneLegacyPanels,200));
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
   else setTimeout(boot,0);

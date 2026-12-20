@@ -19,7 +19,7 @@
     const dashboard=$('dashboard');
     const cashflow=$('cashflow');
     const oldTitles=/実質余裕フロー|資金繰りサマリー/;
-    const oldTags=/\\bv105\\b/i;
+    const oldTags=/\bv105\b/i;
     for(const root of [dashboard,cashflow]){
       if(!root)return;
       for(const card of root.querySelectorAll('.card')){
@@ -27,8 +27,8 @@
         const title=card.querySelector(':scope > .title, :scope > div > .title');
         const label=title?.textContent?.trim()||'';
         if(oldTitles.test(label)||oldTags.test(label)||
-           (/Phase\\s*7/i.test(label)&&/資金繰り予測/.test(label))||
-           (root===dashboard&&/^銀行残高(?:\\s|$)/.test(label))){
+           (/Phase\s*7/i.test(label)&&/資金繰り予測/.test(label))||
+           (root===dashboard&&/^銀行残高(?:\s|$)/.test(label))){
           card.remove();
         }
       }

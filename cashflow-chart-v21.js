@@ -15,31 +15,29 @@
   const allowance=()=>Math.max(0,Number(localStorage.getItem(allowanceKey)||0)||0);
   const insurance=()=>Math.max(0,Number(localStorage.getItem(insuranceKey)||300000)||0);
   const allowanceStart='2027-02-01';
-  function insuranceAlreadyPlanned(model){
-    return model.f.rows.some(e=>Number(e.amount)>0&&
+  const insuranceDateFallback='2027-01-25';
+  function insuranceEvent(model){
+    return model.f.rows.find(e=>Number(e.amount)>0&&
       /保険金|保険給付|保険支払|歯科保険|親知らず/.test(String(e.name||''))&&
       Math.abs(Number(e.amount)-insurance())<=1000);
   }
+  function allowanceMonths(date,model){
+    if(!date||date<'2027-02-18')return 0;
+    const [y,m,d]=String(date).split('-').map(Number);
+    const payday=Math.min(28,Math.max(1,Number(model.salaryDay)||18));
+    return Math.max(0,(y-2027)*12+(m-2)+1-(d<payday?1:0));
+  }
   function scenarioRows(model){
-    const base=model.points;
-    const hasInsurance=insuranceAlreadyPlanned(model);
-    const monthKey=d=>String(d||'').slice(0,7);
-    const initialMonth=monthKey(base[0]?.date);
-    const allowanceMonths=d=>{
-      if(!d||d<allowanceStart)return 0;
-      const [y,m]=monthKey(d).split('-').map(Number);
-      return Math.max(0,(y-2027)*12+m-2+1);
-    };
-    // Baseline already includes insurance when a matching insurance event exists.
-    // Remove it from the no-insurance scenarios, then add it once to scenario 3.
-    let insuranceDate=model.f.rows.find(e=>Number(e.amount)>0&&
-      /保険金|保険給付|保険支払|歯科保険|親知らず/.test(String(e.name||''))&&
-      Math.abs(Number(e.amount)-insurance())<=1000)?.date||'2027-01-25';
-    return base.map(p=>{
+    const event=insuranceEvent(model);
+    const insuranceDate=event?.date||insuranceDateFallback;
+    return model.points.map(p=>{
       const ins=p.date>=insuranceDate?insurance():0;
-      const underlying=p.balance-(hasInsurance?ins:0);
-      const extra=allowanceMonths(p.date)*allowance();
-      return {...p,baseline:p.balance,solo:underlying+extra,withInsurance:underlying+extra+ins};
+      const underlying=p.balance-(event?ins:0);
+      const paidMonths=allowanceMonths(p.date,model);
+      const allowanceTotal=paidMonths*allowance();
+      return {...p,baseline:underlying,solo:underlying+allowanceTotal,
+        withInsurance:underlying+allowanceTotal+ins,paidMonths,allowanceTotal,
+        insuranceAdded:ins};
     });
   }
   function ensureCashflowChart(){
@@ -69,9 +67,9 @@
       <div class="controls" id="cashflowScenarioControlsV274" style="margin-top:10px;gap:10px;flex-wrap:wrap">
         <label>単身赴任手当（月額・円） <input id="cashflowAllowanceV274" type="number" min="0" step="1000" style="width:110px" aria-label="単身赴任手当月額"></label>
         <label>保険金（円） <input id="cashflowInsuranceV274" type="number" min="0" step="10000" style="width:110px" aria-label="保険金額"></label>
-        <span class="tiny">手当は2027年2月から。保険金は予定に登録済みなら重複加算しません。</span>
+        <span class="tiny">手当は2027年2月の給与支給日から毎月累積。保険金は1回だけ加算（既存予定は二重計上しません）。</span>
       </div>
-      <div class="tiny" id="cashflowScenarioLegendV274" style="margin-top:6px">🔵 現状　🟢 単身赴任のみ　🟣 単身赴任＋保険金</div>
+      <div class="tiny" id="cashflowScenarioLegendV274" style="margin-top:6px"><b style="color:#7dd3fc">━━ 現状（保険金・手当なし）</b>　<b style="color:#4ade80">┅┅ 単身赴任手当（毎月累積）</b>　<b style="color:#e879f9">━━ 単身赴任手当＋保険金（1回）</b></div>
       <div id="cashflowChartPlotV21" style="position:relative;min-height:270px;margin-top:8px"></div>
       <div id="cashflowChartStatsV21" class="form" style="margin-top:10px"></div>
       <div class="tiny" style="margin-top:8px">横軸は予定イベント順です。同日に複数予定があっても1イベントずつ横へ進みます。点をタップすると日付・内容・増減額・イベント後残高を確認できます。</div>`;
@@ -86,7 +84,7 @@
     const current=Number.isFinite(Number(f.planningStartBalanceV102))?Number(f.planningStartBalanceV102):(Number(state.settings?.cash)||0);
     const points=[{index:0,date:today(),name:current!==Number(state.settings?.cash||0)?'推定現在残高':'現在残高',amount:0,balance:current,type:'CURRENT'}];
     f.rows.forEach((e,i)=>points.push({index:i+1,date:e.date,name:e.name||'',amount:Number(e.amount)||0,balance:Number(e.balance)||0,type:e.type||'',source:e.source||''}));
-    return{horizon,f,current,points,reserve:Number(state.settings?.reserve)||0};
+    return{horizon,f,current,points,reserve:Number(state.settings?.reserve)||0,salaryDay:Number(state.settings?.salaryDay)||18};
   }
 
   function renderStats(model){
@@ -122,16 +120,16 @@
       grid.push(`<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="#2b3b5d"/><text x="${L-8}" y="${yy+4}" fill="#9fb0cc" font-size="11" text-anchor="end">${fmtShort(val)}</text>`);
     }
     const reserveY=y(model.reserve);
-    const circles=pts.length<=35?pts.map(p=>`<circle cx="${x(p.index)}" cy="${y(p.balance)}" r="3.2" fill="#7dd3fc" opacity=".9"/>`).join(''):'';
+    const circles=pts.length<=35?pts.map(p=>`<circle cx="${x(p.index)}" cy="${y(p.baseline)}" r="3.2" fill="#7dd3fc" opacity=".9"/>`).join(''):'';
     const start=pts[0],end=pts.at(-1);
     host.innerHTML=`
       <svg id="cashflowChartSvgV21" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;touch-action:none" aria-label="資金繰り予測グラフ">
         ${grid.join('')}
         <line x1="${L}" y1="${reserveY}" x2="${W-R}" y2="${reserveY}" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="7 6" opacity=".9"/>
         <text x="${W-R}" y="${reserveY-6}" fill="#fbbf24" font-size="11" text-anchor="end">安全資金 ${fmtShort(model.reserve)}</text>
-        <path d="${path}" fill="none" stroke="#7dd3fc" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
-        <path d="${soloPath}" fill="none" stroke="#4ade80" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
-        <path d="${insuredPath}" fill="none" stroke="#c084fc" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+        <path d="${path}" fill="none" stroke="#7dd3fc" stroke-width="3.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="${soloPath}" fill="none" stroke="#4ade80" stroke-width="3.5" stroke-dasharray="10 5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+        <path d="${insuredPath}" fill="none" stroke="#e879f9" stroke-width="4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
         ${circles}
         <text x="${L}" y="${H-15}" fill="#9fb0cc" font-size="11">現在 · ${start.date}</text>
         <text x="${W-R}" y="${H-15}" fill="#9fb0cc" font-size="11" text-anchor="end">#${end.index} · ${end.date}</text>
@@ -145,7 +143,7 @@
     const onMove=ev=>{
       const rect=svg.getBoundingClientRect(),px=(ev.clientX-rect.left)/rect.width*W,ratio=Math.max(0,Math.min(1,(px-L)/pw));
       const target=Math.round(ratio*maxI),p=pts.reduce((best,v)=>Math.abs(v.index-target)<Math.abs(best.index-target)?v:best,pts[0]);
-      const xx=x(p.index),yy=y(p.balance);
+      const xx=x(p.index),yy=y(p.baseline);
       cross.setAttribute('x1',xx);cross.setAttribute('x2',xx);cross.setAttribute('opacity','1');dot.setAttribute('cx',xx);dot.setAttribute('cy',yy);dot.setAttribute('opacity','1');
       const change=p.index===0?'<span class="muted">開始点</span>':`${p.amount>=0?'<span class="good">':'<span class="bad">'}${fmtSigned(p.amount)}</span>`;
       tip.innerHTML=`<b>${esc21(p.date)} · ${p.index===0?'現在':`イベント #${p.index}`}</b><div style="margin-top:5px">${esc21(p.name)} · ${change}</div>${p.type&&p.index!==0?`<div class="tiny" style="margin-top:3px">${esc21(p.type)}</div>`:''}<div style="display:flex;justify-content:space-between;gap:16px;margin-top:7px"><span>現状</span><b>${fmtYen(p.baseline)}</b></div><div class="tiny" style="margin-top:5px">単身赴任のみ：${fmtYen(p.solo)}<br>単身赴任＋保険金：${fmtYen(p.withInsurance)}</div>`;

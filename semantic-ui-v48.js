@@ -577,13 +577,13 @@
   function transactionClick(e){const d=e.target.closest?.('[data-v110-tx-detail]');if(!d)return;e.preventDefault();openTransactionDetail(d.dataset.v110Kind,d.dataset.v110Id)}
   window.openSemanticTransactionEditorV108=openTransactionEditor;
 
-  function needsReview(o){return Number(o?.confidence??1)<.7||String(o?.economic_type||'UNKNOWN')==='UNKNOWN'||(String(o?.economic_type)==='EXPENSE'&&!o.category)}
+  function needsReview(o){if(o?.review_status==='RESOLVED'||o?.transaction_reviewed_v273===true)return false;return Number(o?.confidence??1)<.7||String(o?.economic_type||'UNKNOWN')==='UNKNOWN'||(String(o?.economic_type)==='EXPENSE'&&!o.category)}
   function reviewRows(st){
     const rows=[];(st.purchaseEvents||[]).forEach((o,i)=>{if(o.count_in_spending!==false&&needsReview(o))rows.push({kind:'purchase',o,id:recordId('purchase',o,i)})});(st.cashTransactions||[]).forEach((o,i)=>{if(needsReview(o))rows.push({kind:'cash',o,id:recordId('cash',o,i)})});return rows.sort((a,b)=>recordDate(b.kind,b.o).localeCompare(recordDate(a.kind,a.o))).slice(0,200)
   }
   function ensureReview(){
     const old=$('reviewCenterCardV40');if(old)old.style.display='none';const grid=document.querySelector('#transactions .grid');if(!grid)return;
-    if(!$('semanticReviewV48')){const card=document.createElement('div');card.id='semanticReviewV48';card.className='card full';card.innerHTML=`<div class="title">要確認 <span class="tag">分類 v48</span></div><div class="tiny">「お金の性質」「通常/特別」「用途カテゴリ」を別々に確認します。必要な場合は「次回も同じ利用先に分類を適用」を選んで保存します。</div><div id="semanticReviewRowsV48" style="margin-top:10px"></div>`;const tx=$('semanticTransactionsV48');tx?.after(card);card.addEventListener('click',reviewClick);card.addEventListener('change',reviewChange)}
+    if(!$('semanticReviewV48')){const card=document.createElement('div');card.id='semanticReviewV48';card.className='card full';card.innerHTML=`<div class="title">要確認 <span class="tag">分類 v48</span></div><div class="tiny">「お金の性質」「通常/特別」「用途カテゴリ」を別々に確認します。必要な場合は「次回も同じ利用先に分類を適用」を選んで保存します。</div><div class="controls" style="margin-top:8px"><button type="button" class="btn secondary" data-v48-confirm-all>全件確認済み</button></div><div id="semanticReviewRowsV48" style="margin-top:10px"></div>`;const tx=$('semanticTransactionsV48');tx?.after(card);card.addEventListener('click',reviewClick);card.addEventListener('change',reviewChange)}
   }
   function catOptions(selected){return `<option value="">未分類</option>${Object.entries(categoryDefs()).map(([k,v])=>`<option value="${k}" ${k===selected?'selected':''}>${esc(v.label)}</option>`).join('')}`}
   function subOptions(cat,selected){const defs=categoryDefs()[cat]?.subs||['OTHER'];return defs.map(s=>`<option value="${s}" ${s===selected?'selected':''}>${esc(subLabel(cat,s))}</option>`).join('')}
@@ -598,7 +598,24 @@
     if(remember){st.automationRules=Array.isArray(st.automationRules)?st.automationRules:[];const kind=card.dataset.v48Kind,key=sem()?.ruleKey?.(kind,o)||`${kind}|${norm(name)}`;let rule=st.automationRules.find(r=>r.active!==false&&String(r.match?.key||'')===key);const actions={economic_type:econ,spending_class:econ==='EXPENSE'?spend:null,category:econ==='EXPENSE'?cat:null,subcategory:econ==='EXPENSE'?sub:null};if(rule){rule.actions=actions;rule.updatedAt=new Date().toISOString()}else st.automationRules.push({id:`rule:${crypto.randomUUID()}`,active:true,match:{kind,key,name},actions,source:'semantic-review-v48',createdAt:new Date().toISOString()})}
     persist(st,remember?'分類ルール保存済み':'分類保存済み');
   }
-  function reviewClick(e){const card=e.target.closest?.('[data-v48-kind]');if(!card)return;if(e.target.closest('[data-v48-review-save]'))saveReviewCard(card,!!card.querySelector('[data-v48-review-remember]')?.checked)}
+  function confirmAllSemanticReviews(){
+    const st=stateNow(),rows=reviewRows(st),queued=Array.isArray(st.reviewQueue)?st.reviewQueue.length:0;
+    if(!rows.length&&!queued)return;
+    if(!window.confirm('要確認 '+rows.length+'件と確認キュー '+queued+'件を確認済みにします。金額・分類は変更しません。'))return;
+    const now=new Date().toISOString();
+    for(const r of rows){
+      r.o.review_status='RESOLVED';
+      r.o.transaction_reviewed_v273=true;
+      r.o.reviewed_at=now;
+      r.o.reviewed_by='user_bulk_confirm';
+    }
+    st.reviewQueue=[];
+    persist(st,'要確認の一括確認済み');
+    renderReview();
+  }
+  function reviewClick(e){
+    if(e.target.closest?.('[data-v48-confirm-all]'))return confirmAllSemanticReviews();
+    const card=e.target.closest?.('[data-v48-kind]');if(!card)return;if(e.target.closest('[data-v48-review-save]'))saveReviewCard(card,!!card.querySelector('[data-v48-review-remember]')?.checked)}
 
   function ensureFixedMaster(){
     const old=$('unifiedFixedMasterV43');if(old)old.style.display='none';const old2=$('phase10FixedCardV41');if(old2)old2.style.display='none';const old3=$('phase10AnnualCardV41');if(old3)old3.style.display='none';

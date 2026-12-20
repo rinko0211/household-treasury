@@ -103,7 +103,8 @@ function injectUi(){
   const cashLabel=$('kpiCash')?.parentElement?.querySelector('.muted');if(cashLabel)cashLabel.textContent='記録残高';
   const safeLabel=$('kpiInvest')?.parentElement?.querySelector('.muted');if(safeLabel)safeLabel.textContent='安全に使える額';
   if(!$('forecastHorizon')){
-    const host=document.querySelector('#cashflow .card');const controls=host.querySelector('.controls');
+    const controls=document.querySelector('#cashflow .card .controls');
+    if(!controls)return;
     const sel=document.createElement('select');sel.id='forecastHorizon';sel.innerHTML='<option value="30">30日</option><option value="60">60日</option><option value="90" selected>90日</option>';sel.onchange=()=>render();controls.prepend(sel);
   }
 }

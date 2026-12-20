@@ -24,11 +24,7 @@ jobs:
           set -euo pipefail
           node --check account-transfer-v83.js
           node --check account-transfer-actions-v84.js
-          grep -Fq "account-transfer-v83.js?v=105" sync-state-sanitizer-v22.js
-          grep -Fq "account-transfer-actions-v84.js?v=84" sync-state-sanitizer-v22.js
-          grep -Fq "account-transfer-v83.js?v=105" sw.js
-          grep -Fq "account-transfer-actions-v84.js?v=84" sw.js
-          grep -Fq "household-treasury-v99-imported-balance-authority" sw.js
+          node tests/ci-current-assets-v180.cjs account-transfer-v83.js account-transfer-actions-v84.js
       - name: Check account balance tracking
         shell: bash
         run: |

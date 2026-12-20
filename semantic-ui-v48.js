@@ -674,7 +674,19 @@
     }
     finally{const main=document.querySelector('main.app');if(observer&&main)observer.observe(main,{childList:true,subtree:true})}
   }
-  function queue(){clearTimeout(timer);timer=setTimeout(renderAll,70)}
+  function queue(mutations){
+    // Avoid rebuilding every page for background/hidden DOM updates. The active
+    // page still receives a full render on navigation and when focus returns.
+    if(Array.isArray(mutations)&&mutations.length){
+      const active=document.querySelector('main.app .page.active');
+      if(!active||!mutations.some(m=>active.contains(m.target)))return;
+    }
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      if(document.hidden)return;
+      renderAll();
+    },150);
+  }
   function boot(){renderAll();document.addEventListener('click',e=>{if(e.target.closest?.('[data-page]'))setTimeout(renderAll,0)});document.addEventListener('change',e=>{if(e.target?.id==='forecastHorizon')setTimeout(renderCashflowTable,0)});const main=document.querySelector('main.app');if(main){observer=new MutationObserver(queue);observer.observe(main,{childList:true,subtree:true})}window.addEventListener('focus',queue);window.renderSemanticUiV48=renderAll}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else setTimeout(boot,0);
 })();

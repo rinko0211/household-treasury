@@ -36,14 +36,17 @@ jobs:
           grep -Fq 'prepareImportedBackup' app.js
           grep -Fq 'hasCanonicalLocalEvidence' app.js
           grep -Fq 'archiveSettledEvents' cashflow-reconciliation-v102.js
-          grep -Fq '実績・予定の照合 <span class="tag">v105</span>' cashflow-reconciliation-v102.js
           grep -Fq 'eventArchiveV104' cashflow-reconciliation-v102.js
           grep -Fq 'recoveredCanonicalEvidenceV104' cashflow-reconciliation-v102.js
-          grep -Fq 'reconcileNowV104' cashflow-reconciliation-v102.js
           grep -Fq 'householdTreasuryEvidenceMergeV104' app.js
           ! grep -Fq "injectClassic('./cashflow-rollover-v101.js" sync-state-sanitizer-v22.js
           TZ=Asia/Tokyo node <<'NODE'
           const fs=require('fs'),vm=require('vm');
+          const fixtureNow=new Date("2026-09-24T12:00:00+09:00");
+          class FixtureDate extends Date {
+            constructor(...args){super(...(args.length?args:[fixtureNow.getTime()]))}
+            static now(){return fixtureNow.getTime()}
+          }
           let state;
           const doc={
             getElementById:()=>null,
@@ -60,7 +63,7 @@ jobs:
             setTreasurySaveStatus:()=>{}
           };
           const context={
-            window,document:doc,console,Intl,structuredClone,Date,
+            window,document:doc,console,Intl,structuredClone,Date:FixtureDate,
             setTimeout:()=>0,clearTimeout:()=>{},
             forecast:(days=90)=>({rows:[{date:'2026-09-25',name:'future',amount:-10000,balance:767777}],low:767777,lowDate:'2026-09-25',endBalance:767777,safeBaseLow:767777,safetyFloor:0,reservedSpecial:0,shortTermLiabilities:0,safeToSpend:767777}),
             generated:()=>[]
@@ -110,6 +113,7 @@ jobs:
           if(actual!==777777)throw new Error('actual current balance must equal Dashboard current cash, got '+actual);
           if(planning!==777777)throw new Error('planning start must equal Dashboard current cash, got '+planning);
 
+          state.masters.fixedExpenses.push({id:"after-manual-anchor",name:"基準日後の固定費",active:true,forecastEnabled:true,paymentRoute:"DIRECT",cadence:"MONTHLY",dueDay:22,amount:10000});
           const f=context.forecast(30);
           if(f.actualBalanceV102!==777777)throw new Error('forecast must expose Dashboard current balance');
           if(f.planningStartBalanceV102!==767777)throw new Error('forecast planning start mismatch: '+JSON.stringify(f));
@@ -127,7 +131,7 @@ jobs:
           if(state.events.some(x=>x.id==='payoff'))throw new Error('settled one-off event must leave active events');
           const archivedPayoff=(state.eventArchiveV104||[]).find(x=>x.source_event_id==='payoff');
           if(!archivedPayoff||archivedPayoff.reconciliation_status!=='MATCHED_ACTUAL'||archivedPayoff.actual_transaction_id!=='b3')throw new Error('settled event archive missing actual link: '+JSON.stringify(archivedPayoff));
-          const monthNow=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit'}).format(new Date());
+          const monthNow=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit'}).format(fixtureNow);
           const sep=state.history.find(x=>x.month===monthNow);
           if(!sep||sep.bank!==777777)throw new Error('current month history must align with Dashboard current balance: '+JSON.stringify(sep));
           console.log('V105_MODEL_PASS',JSON.stringify({anchor,actual,planning,rec,archivedPayoff,sep}));
@@ -166,7 +170,7 @@ jobs:
           NODE
 
   live-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout

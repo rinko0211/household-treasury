@@ -53,12 +53,10 @@ jobs:
           grep -Fq "paymentCard=jal[0].name" card-cycle-v81.js
           grep -Fq "data-v81-card-route-note" card-cycle-ui-v81.js
           grep -Fq "請求先:" card-cycle-ui-v81.js
-      - name: Check dashboard bank balance restoration
+      - name: Check bank balance calculation without the retired dashboard panel
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq "銀行口座残高" dashboard-bank-v81.js
-          grep -Fq "楽天銀行" dashboard-bank-v81.js
-          grep -Fq "ゆうちょ" dashboard-bank-v81.js
-          grep -Fq "口座明細の最新合計" dashboard-bank-v81.js
-          grep -Fq "Cash Flow開始残高" dashboard-bank-v81.js
+          node --check dashboard-bank-v81.js
+          grep -Fq 'function balances()' dashboard-bank-v81.js
+          ! grep -Fq 'card.id =' dashboard-bank-v81.js

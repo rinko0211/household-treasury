@@ -105,20 +105,9 @@
     document.head.appendChild(style);
   }
 
-  function ensure() {
-    const root = $('dashboardPlanningV79') || document.querySelector('#dashboard .grid');
-    if (!root) return null;
-    let card = $('liquidityFlowV82');
-    if (card) return card;
-    ensureStyle();
-    card = document.createElement('div');
-    card.id = 'liquidityFlowV82';
-    card.className = 'card full';
-    const bank = $('dashboardBankV81');
-    if (bank) bank.after(card); else root.prepend(card);
-    return card;
-  }
-
+  // The legacy flow card is retired; the underlying transfer and liability
+  // model remains available to cashflow reconciliation.
+  function ensure(){return null}
   function stage(title, subtitle, amount, status, ok) {
     return `<div class="v82-stage"><div class="tiny">${esc(subtitle)}</div><div>${esc(title)}</div><b>${amount === null ? '—' : yen(amount)}</b><div class="v82-status ${ok ? 'v82-ok' : 'v82-wait'}">${esc(status)}</div></div>`;
   }

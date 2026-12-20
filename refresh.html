@@ -3,25 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Household Treasury 更新</title>
-<style>body{margin:0;background:#0b1020;color:#eef4ff;font:16px system-ui,"Segoe UI",sans-serif;display:grid;place-items:center;min-height:100vh}.box{max-width:520px;padding:28px}.muted{color:#9fb0cc}</style>
+<title>Household Treasury の更新</title>
+<style>body{margin:0;background:#0b1020;color:#eef4ff;font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}main{max-width:32rem;padding:1.75rem}a{color:#8ee9dd}</style>
 </head>
-<body><div class="box"><h2>Household Treasury を更新しています</h2><p class="muted" id="status">古いPWAキャッシュを削除しています…</p></div>
+<body>
+<main>
+<h1>Household Treasury の更新</h1>
+<p role="status" id="status">最新版の配信を確認しています。端末の記録や同期設定は保持されます。</p>
+<p><a id="latest" href="./%69ndex.html?fresh=291">最新版を開く</a></p>
+</main>
 <script>
 (async()=>{
-  try{
-    if('serviceWorker' in navigator){
-      const regs=await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(r=>r.unregister()));
-    }
-    if('caches' in window){
-      const keys=await caches.keys();
-      await Promise.all(keys.filter(k=>k.startsWith('household-treasury-')).map(k=>caches.delete(k)));
-    }
-    document.getElementById('status').textContent='更新完了。最新版を開きます…';
-    location.replace('./?fresh=20260903-v5');
-  }catch(e){
-    document.getElementById('status').textContent='自動更新に失敗しました。ブラウザを閉じて開き直してください。';
+  const target=document.getElementById('latest').href;
+  const status=document.getElementById('status');
+  try {
+    const response=await fetch(target,{cache:'no-store'});
+    if(!response.ok)throw Error('App unavailable');
+    const html=new DOMParser().parseFromString(await response.text(),'text/html');
+    if(!html.querySelector('meta[name="treasury-build"][content="291"]'))throw Error('Release unavailable');
+  } catch {
+    status.textContent='最新版を取得できませんでした。通信が戻ったらこのページを開き直してください。';
+    return;
   }
+  if('serviceWorker' in navigator){
+    const worker=navigator.serviceWorker;
+    const install=async()=>{
+      const registration=await worker.register('./sw.js',{updateViaCache:'none'});
+      await registration.update();
+      if(!registration.installing&&!registration.waiting)return;
+      await new Promise(resolve=>worker.addEventListener('controllerchange',resolve,{once:true}));
+    };
+    await Promise.race([
+      install().catch(()=>{}),
+      new Promise(resolve=>setTimeout(resolve,3500))
+    ]);
+  }
+  location.replace(target);
 })();
-</script></body></html>
+</script>
+</body></html>

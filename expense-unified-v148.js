@@ -404,6 +404,20 @@ function reviewRowsHtml(flags,st){
          '</div><b class="hub-amt">'+yen(r.amount)+'</b></div></div>';
      }).join('');
 }
+function ordinaryIncomeSummary(st,month,usage){
+ const settings=st.settings;
+ const override=settings?.expenseSalaryBasisByMonth?.[month];
+ const configuredSalary=settings?.salary;
+ const automatic=month==='2026-12'&&Number.isSafeInteger(configuredSalary)&&configuredSalary>0;
+ const hasOverride=Number.isSafeInteger(override)&&override>=0;
+ const basis=hasOverride?override:automatic?configuredSalary:null;
+ const reportedIncome=n(usage.income)-n(usage.bonusIncome);
+ if(basis===null)return {income:reportedIncome,basis,override:null};
+ const salaryActual=usage.byKind.income.filter(row=>row.incomeKind==='salary'||(
+   month==='2026-12'&&row.incomeKind!=='bonus'&&/遡及(?:支給|差額)|給与差額/.test(row.label)
+ )).reduce((sum,row)=>sum+n(row.amount),0);
+ return {income:reportedIncome-salaryActual+basis,basis,override:hasOverride?override:null};
+}
 function render(){
  if(!mount())return false;
  const priorReview=$('hubReviewV157');if(priorReview)reviewOpen=!!priorReview.open;
@@ -436,24 +450,8 @@ function render(){
  const ordinary=usage.ordinary-(personal?.matchedOrdinary||0)-allocatedNormal;
  const total=all.reduce((v,g)=>v+g.amount,0);
  const normalSummary=economic&&!specialView;
- const periodForBasis=(()=>{try{return ul.period(st,month,cycle)}catch{return null}})();
- const december2026Basis=normalSummary&&(
-   (cycle==='payday'&&(periodForBasis?.start==='2026-12-18'||month==='2027-01'))||
-   (cycle==='calendar'&&month==='2026-12')
- );
- // A normal salary is a budget baseline, not an actual bank deposit.
- // The one-time December override remains 575,000 yen until the user
- // explicitly sets a per-month baseline.
- const savedBasis=Number(st.settings?.expenseSalaryBasisByMonth?.[month]);
- const masterSalary=Number(st.settings?.salary);
- const explicitBasis=Number.isFinite(savedBasis)&&savedBasis>0?savedBasis:null;
- const masterBasis=Number.isFinite(masterSalary)&&masterSalary>0?masterSalary:null;
- const salaryBasis=normalSummary?(explicitBasis??(december2026Basis?575000:masterBasis)):null;
- const salaryActual=normalSummary?usage.byKind.income.filter(row=>row.incomeKind==='salary').reduce((sum,row)=>sum+n(row.amount),0):0;
- const reportedIncome=economic?(specialView?usage.byKind.income.filter(x=>x.bonusPeriod===bonusSelection).reduce((v,x)=>v+n(x.amount),0):n(usage.income)-n(usage.bonusIncome)):usage.income;
- // The ordinary-income view must never show a bonus or special receipt
- // as recurring salary. Use the selected budget baseline directly.
- const income=normalSummary&&salaryBasis!==null?salaryBasis:reportedIncome;
+ const salarySummary=normalSummary?ordinaryIncomeSummary(st,month,usage):null;
+ const income=salarySummary?.income??(specialView?usage.byKind.income.filter(x=>x.bonusPeriod===bonusSelection).reduce((v,x)=>v+n(x.amount),0):usage.income);
  const visibleRow=x=>specialView?x.bonusPeriod===bonusSelection:!x.bonusPeriod;
  const visibleFlags=economic?usage.flags.filter(visibleRow):[];
  const difference=income-total,ratio=income>0?(economic&&!specialView?scopedBuckets(all,false).reduce((v,g)=>v+g.amount,0):total)*100/income:null;
@@ -490,14 +488,16 @@ function render(){
  html+='<div class="hub-card">'+
  '<div class="hub-overview">'+
  (economic&&!specialView?[
- [salaryBasis===null?'収入（ボーナス除く）':'収入（給与の基準額を使用）',income],['支出全体',surplus.expense],['投資額',surplus.investment],['名目収支',surplus.nominal],['実質収支',surplus.real]
+ ['収入（ボーナス除く）',income],['支出全体',surplus.expense],['投資額',surplus.investment],['名目収支',surplus.nominal],['実質収支',surplus.real]
  ].map(([label,value],index)=>'<div class="hub-totals"><span>'+label+'</span><b>'+yen(value)+'</b>'+
  (index===1?'<small class="hub-breakdown">内訳：通常 '+yen(surplus.ordinary)+' ／ 特別 '+yen(surplus.special)+'</small>':'')+'</div>').join(''): '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
  '<div class="hub-totals hub-balance"><span>'+(economic?(specialView?'ボーナス残額':'通常収支'):'確認済み入金との差（口座移動を含む）')+'</span>'+
  '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>')+
  '</div>'+
  '<div class="hub-muted">'+(economic?'実際に購入・使用した金額と、消費ではないローン・投資拠出を分離':'銀行口座から実際に出金された金額。消費・生活費の統計ではありません')+'</div>'+
- (normalSummary?'<details class="hub-muted"><summary>この月の給与基準額</summary><label>基準額（円） <input type="number" min="0" step="1" inputmode="numeric" id="expenseSalaryBasisV273" value="'+(salaryBasis??'')+'"></label> <button type="button" class="btn secondary" id="expenseSalaryBasisSaveV273">保存</button><p>空欄で保存すると銀行実績に戻ります。</p></details>':'')+
+ (normalSummary?'<details class="hub-muted"><summary>この月の給与基準額</summary><label>基準額（円） <input type="number" min="0" step="1" inputmode="numeric" id="expenseSalaryBasisV273" value="'+(salarySummary.override??'')+'"></label> <button type="button" class="btn secondary" id="expenseSalaryBasisSaveV273">保存</button><p>'+(
+   month==='2026-12'?'空欄の場合、設定の月給手取りを使用します。':'空欄の場合、銀行実績を使用します。'
+ )+'</p></details>':'')+
  (economic&&!specialView?'':'<div class="hub-totals"><span>'+(economic?'賞与入金（銀行実績）':'確認済み収入')+'</span><b>'+yen(income)+'</b></div>')+
  (specialView?'<p class="hub-muted">指定した賞与とボーナス区分の実績のみ。通常の特別費は含めません。11・12月は冬を既定とし、明細編集で春を選択できます。使途予約とは別です。</p>':'')+
  '<div class="hub-tablehead"><span>'+ (economic?'消費・資金用途':'銀行引落・資金移動') +'</span><span>金額</span></div>';
@@ -515,7 +515,7 @@ function render(){
  }
  if(economic)html+='<div class="hub-totals"><span>消費・購入額（個人費を含む）</span><b>'+yen(consumption)+'</b></div>';
  html+= '<div style="margin-top:20px;display:flex;justify-content:space-between;gap:10px;align-items:end"><b>'+
- (economic?(income>0?'確認済み収入に対する資金用途':'支出構成比（収入未計上のため総支出を100%）'):
+ (economic?(income>0?(salarySummary?.basis!=null?'基準収入に対する資金用途':'確認済み収入に対する資金用途'):'支出構成比（収入未計上のため総支出を100%）'):
    '確認済み入金に対する口座流出（消費率ではない）')+
  '</b><span class="hub-big">'+(ratio===null?'—':ratio.toFixed(1)+'%')+'</span></div>'+
  '<div class="hub-progress" role="img" aria-label="'+(economic?'資金用途構成':'銀行資金流出構成')+'">'+bars.html+'</div>'+

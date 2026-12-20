@@ -72,8 +72,14 @@
       <div class="tiny" id="cashflowScenarioLegendV274" style="margin-top:6px"><b style="color:#7dd3fc">━━ 現状（保険金・手当なし）</b>　<b style="color:#4ade80">┅┅ 単身赴任手当（毎月累積）</b>　<b style="color:#e879f9">━━ 単身赴任手当＋保険金（1回）</b></div>
       <div id="cashflowChartPlotV21" style="position:relative;min-height:440px;margin-top:8px"></div>
       <div class="tiny" style="margin-top:8px">横軸は予定イベント順です。同日に複数予定があっても1イベントずつ横へ進みます。点をタップすると日付・内容・増減額・イベント後残高を確認できます。</div>`;
-    const horizon=document.getElementById('forecastHorizon');
-    if(horizon)card.querySelector('#cashflowChartHorizonControlV273').appendChild(horizon);
+    let horizon=document.getElementById('forecastHorizon');
+    if(!horizon){
+      horizon=document.createElement('select');
+      horizon.id='forecastHorizon';
+      horizon.innerHTML='<option value="30">30日</option><option value="60">60日</option><option value="90" selected>90日</option>';
+      horizon.addEventListener('change',renderCashflowChart);
+    }
+    card.querySelector('#cashflowChartHorizonControlV273').appendChild(horizon);
     grid.insertBefore(card,grid.firstChild);
   }
 

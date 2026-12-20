@@ -59,7 +59,7 @@
     card.innerHTML=`
       <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
         <div>
-          <div class="title" style="margin-bottom:3px">資金繰り予測</div>
+          <div class="title" style="margin-bottom:3px">銀行残高予測（3シナリオ）</div>
           <div class="tiny" id="cashflowChartCaptionV21">予定イベントを順に反映した残高予測</div>
         </div>
         <div class="controls"><label for="forecastHorizon">予測期間</label><span id="cashflowChartHorizonControlV273"></span><span class="tag" id="cashflowChartHorizonV21">—</span></div>
@@ -71,7 +71,6 @@
       </div>
       <div class="tiny" id="cashflowScenarioLegendV274" style="margin-top:6px"><b style="color:#7dd3fc">━━ 現状（保険金・手当なし）</b>　<b style="color:#4ade80">┅┅ 単身赴任手当（毎月累積）</b>　<b style="color:#e879f9">━━ 単身赴任手当＋保険金（1回）</b></div>
       <div id="cashflowChartPlotV21" style="position:relative;min-height:440px;margin-top:8px"></div>
-      <div id="cashflowChartStatsV21" class="form" style="margin-top:10px"></div>
       <div class="tiny" style="margin-top:8px">横軸は予定イベント順です。同日に複数予定があっても1イベントずつ横へ進みます。点をタップすると日付・内容・増減額・イベント後残高を確認できます。</div>`;
     const horizon=document.getElementById('forecastHorizon');
     if(horizon)card.querySelector('#cashflowChartHorizonControlV273').appendChild(horizon);
@@ -85,18 +84,6 @@
     const points=[{index:0,date:today(),name:current!==Number(state.settings?.cash||0)?'推定現在残高':'現在残高',amount:0,balance:current,type:'CURRENT'}];
     f.rows.forEach((e,i)=>points.push({index:i+1,date:e.date,name:e.name||'',amount:Number(e.amount)||0,balance:Number(e.balance)||0,type:e.type||'',source:e.source||''}));
     return{horizon,f,current,points,reserve:Number(state.settings?.reserve)||0,salaryDay:Number(state.settings?.salaryDay)||18};
-  }
-
-  function renderStats(model){
-    const box=document.getElementById('cashflowChartStatsV21');if(!box)return;
-    const last=model.points.at(-1),reserve=model.reserve,margin=Number(model.f.low)-reserve;
-    const item=(label,value,sub='',klass='')=>`<div><span class="muted">${label}</span><b class="${klass}" style="display:block;font-size:22px;margin-top:5px">${value}</b>${sub?`<div class="tiny">${sub}</div>`:''}</div>`;
-    box.innerHTML=[
-      item('予測開始残高',fmtYen(model.current)),
-      item(`${model.horizon}日後`,fmtYen(last?.balance??model.current),last?.date||''),
-      item('期間内最低',fmtYen(model.f.low),model.f.lowDate,model.f.low<reserve?'bad':''),
-      item('安全資金との差',`${margin>=0?'+':''}${fmtYen(margin)}`,`安全資金 ${fmtYen(reserve)}`,margin>=0?'good':'bad')
-    ].join('');
   }
 
   function renderSvg(model){
@@ -163,7 +150,7 @@
     const a=document.getElementById('cashflowAllowanceV274'),ins=document.getElementById('cashflowInsuranceV274');
     if(a){a.value=allowance();if(!a.dataset.bound){a.dataset.bound='1';a.addEventListener('change',()=>{localStorage.setItem(allowanceKey,String(Math.max(0,Number(a.value)||0)));renderCashflowChart()})}}
     if(ins){ins.value=insurance();if(!ins.dataset.bound){ins.dataset.bound='1';ins.addEventListener('change',()=>{localStorage.setItem(insuranceKey,String(Math.max(0,Number(ins.value)||0)));renderCashflowChart()})}}
-    renderSvg(model);renderStats(model);
+    renderSvg(model);
   }
 
   const previousRender=typeof render==='function'?render:null;

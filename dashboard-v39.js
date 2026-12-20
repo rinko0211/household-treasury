@@ -43,12 +43,12 @@
     // Retain exactly the two planning panels and the independently managed
     // bonus-usage card. Remove retired cards instead of hiding them.
     for(const node of [...grid.children]){
-      if(node.id==='dashboardPlanningV79'||node.id==='bonusDashboardV58'){
+      if(node.id==='dashboardPlanningV79'){
         node.hidden=false;
         node.style.removeProperty('display');
       }else node.remove();
     }
-    const planning=$('dashboardPlanningV79');
+    // The full bonus reservation editor is a separate home card. Do not keep\n    // an empty legacy bonus-summary tile inside the Phase 8 grid.\n    const planning=$('dashboardPlanningV79');
     if(planning){
       for(const node of [...planning.children]){
         if(!node.querySelector('#dashAnnualV79')&&!node.querySelector('#dashFlowV79'))

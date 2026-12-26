@@ -102,8 +102,8 @@ function model(st){
   const vals=['bank','investment','ideco','other','liabilities'].map(k=>h[k]===undefined?0:h[k]);
   if(!vals.every(validMoney))continue;
   const [deposits,invest,recordedIdeco,other,debt]=vals;
-  const ideco=idecoByMonth.get(month)??recordedIdeco;
-  const investments=invest+ideco+other;
+  const ideco=idecoByMonth.get(month)??(validMoney(h.ideco)?recordedIdeco:null);
+  const investments=invest+(ideco??0)+other;
   app.set(month,{month,net:deposits+investments-debt,deposits,investments,debt,ideco});
  }
  for(const r of archived){
@@ -135,6 +135,13 @@ function timeline(m,selectedSource='combined',range='all'){
  const rows=[...byMonth.values()].sort((a,b)=>a.month.localeCompare(b.month));
  const end=rows.at(-1)?.month,cutoff=range==='all'||!end?-Infinity:ordinal(end)-Number(range)+1;
  return rows.filter(r=>ordinal(r.month)>=cutoff);
+}
+// The table includes imported iDeCo-only months, without inventing other assets.
+function monthlyHistoryRows(st){
+ const m=model(st),byMonth=new Map(timeline(m).map(r=>[r.month,r]));
+ for(const r of m.ideco)if(!byMonth.has(r.month))
+  byMonth.set(r.month,{month:r.month,source:'ideco',deposits:null,investments:null,debt:null,net:null,ideco:r.value});
+ return [...byMonth.values()].sort((a,b)=>b.month.localeCompare(a.month));
 }
 function niceStep(span,maxTicks){
  if(!Number.isFinite(span)||span<=0)return 10000;
@@ -227,7 +234,7 @@ function render(st){
  const legend=(key,label,kind='swatch')=>'<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:#d9e2ed;font-size:12px"><span style="display:inline-block;width:13px;height:'+(kind==='line'?'3':'9')+'px;background:'+colors[key]+';border-radius:2px"></span>'+label+'</span>';
  const legendHtml=metric==='overview'?[legend('investments','金融資産'),legend('deposits','預金'),legend('net','純資産','line'),legend('debt','負債（下向き）')].join(''):legend(metric,labels[metric],'line');
  const detailRows=m.archive.slice().reverse().map(r=>'<tr><td>'+r.date+(r.formulaDerived?' ※':'')+'</td><td>'+fmt(r.deposits)+'</td><td>'+fmt(r.investments)+'</td><td>'+fmt(r.debt)+'</td><td>'+fmt(r.net)+'</td><td>'+fmt(r.ideco)+'</td><td>'+fmt(r.reportedDeposits)+'</td></tr>').join('');
- host.innerHTML='<div class="title">家計全体の資産推移</div><div class="controls" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px">'+select('wealthMetricV292','資産項目',Object.entries(views),metric)+select('wealthPeriodV292','期間',[['all','全期間'],['60','5年'],['36','3年'],['12','1年']],period)+select('wealthSourceV292','記録の種類',[['combined','すべての記録'],['archive','旧Excelのみ'],['app','アプリのみ']],source)+'</div>'+
+ host.innerHTML='<div class="title">家計全体の資産推移</div><div class="controls" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px">'+select('wealthMetricV292','資産項目',Object.entries(views),metric)+select('wealthPeriodV292','期間',[['3','3か月'],['6','6か月'],['12','1年'],['36','3年'],['60','5年'],['all','全期間']],period)+select('wealthSourceV292','記録の種類',[['combined','すべての記録'],['archive','旧Excelのみ'],['app','アプリのみ']],source)+'</div>'+
  '<div id="wealthSummaryV292" style="min-height:105px;margin:8px 0 12px"></div>'+
  '<div style="display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:6px">'+legendHtml+'</div>'+
  (chart.svg||'<div class="muted" style="padding:24px 0">'+(!m.archive.length&&!m.app.length?'資産履歴JSONは通常の取込画面から追加できます。今月のスナップショットは下の既存機能を使ってください。':'選択した期間・項目に表示できる記録がありません。')+'</div>')+
@@ -245,7 +252,7 @@ function render(st){
   const sub=(k,l)=>'<div style="min-width:0"><div style="font-size:11px;color:#afbdcd">'+l+'</div>'+num(k)+'</div>';
   summary.innerHTML='<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-size:13px;color:#c3cedb">'+r.date+' · '+(r.source==='archive'?'旧Excel':'アプリ月次')+'</span><span style="font-size:12px;color:#aebacb">'+(metric==='overview'?'純金融資産':labels[metric])+'</span></div>'+
    '<div style="font-size:clamp(24px,5vw,35px);font-weight:760;line-height:1.25;color:'+colors[metric==='overview'?'net':metric]+';font-variant-numeric:tabular-nums" title="'+fmt(metric==='overview'?r.net:r[metric])+'">'+fmt(metric==='overview'?r.net:r[metric])+'</div>'+
-   '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px">'+sub('deposits','預金')+sub('investments','金融資産')+sub('debt','負債')+'</div>';
+   '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">'+sub('deposits','預金')+sub('investments','金融資産（iDeCo含む）')+sub('ideco','うちiDeCo')+sub('debt','負債')+'</div>';
   const idx=available.indexOf(r),slider=q('wealthMonthV292');if(slider)slider.value=String(idx);
   const prev=q('wealthPrevV292'),next=q('wealthNextV292');if(prev)prev.disabled=idx===0;if(next)next.disabled=idx===available.length-1;
   if(chart.geometry){
@@ -272,7 +279,7 @@ if(typeof document!=='undefined'&&root.addEventListener)root.addEventListener('r
  const host=document.getElementById('householdWealthHistoryV292');
  if(lastState&&host?.offsetWidth)render(lastState);
 });
-const api={FORMAT,KEY,IDECO_FORMAT,IDECO_KEY,RAKUTEN_FORMAT,validate,prepare,mergeBackup,validateIdecoPatch,prepareIdeco,validateRakutenPatch,prepareRakuten,model,render,normalizeRow,timeline,chartGeometry,plotSvg};
+const api={FORMAT,KEY,IDECO_FORMAT,IDECO_KEY,RAKUTEN_FORMAT,validate,prepare,mergeBackup,validateIdecoPatch,prepareIdeco,validateRakutenPatch,prepareRakuten,model,render,normalizeRow,timeline,monthlyHistoryRows,chartGeometry,plotSvg};
 root.householdWealthHistoryV292=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

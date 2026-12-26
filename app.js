@@ -485,10 +485,25 @@ function importIdecoHistoryV293(obj){
  window.cloudSyncOnLocalSave?.();
  return {source:'iDeCo評価額履歴',read:p.added+p.duplicates,added:p.added,duplicates:p.duplicates,review:0,message};
 }
+function importRakutenAssetHistoryV295(obj){
+ if(obj?.format!=='treasury-rakuten-assets-v1')return false;
+ const api=window.householdWealthHistoryV292;
+ if(!api?.prepareRakuten)throw Error('楽天証券履歴モジュールが未読込です。更新して再試行してください');
+ const p=api.prepareRakuten(state,obj);
+ const message='楽天証券の月次資産履歴 '+p.first+'〜'+p.last+'\n追加 '+p.added+'件 / 反映済み '+p.duplicates+'件\n家計の残高・支出・投資予定は変更しません。';
+ if(!p.added)return {source:'楽天証券月次資産履歴',added:0,duplicates:p.duplicates,review:0,skipped:true,message};
+ if(!confirm(message+'\n\n保存しますか？'))return {source:'楽天証券月次資産履歴',added:0,skipped:true,message:'更新をキャンセルしました。'};
+ window.treasuryRecoverySnapshot?.('楽天証券月次資産履歴取込直前');
+ const next={...state,assetSnapshots:p.rows};
+ if(window.replaceTreasuryState(next)===false)return {source:'楽天証券月次資産履歴',added:0,skipped:true,message:'変更なし'};
+ window.setTreasurySaveStatus?.('楽天証券月次資産履歴保存済み');
+ window.cloudSyncOnLocalSave?.();
+ return {source:'楽天証券月次資産履歴',read:p.added+p.duplicates,added:p.added,duplicates:p.duplicates,review:0,message};
+}
 async function importCommonFileV244(file){
  if(!/\.json$/i.test(importDisplayName(file))&&!/^(application\/json|text\/json)$/i.test(String(file?.type||'')))return importOne(file);
  const obj=parsePlanningJsonV243(await file.text());
- const result=importWealthHistoryV292(obj)||importIdecoHistoryV293(obj)||importPlanningPatchV242(obj);
+ const result=importWealthHistoryV292(obj)||importIdecoHistoryV293(obj)||importRakutenAssetHistoryV295(obj)||importPlanningPatchV242(obj);
  if(!result)throw Error('このJSONは部分更新ファイルではありません。全体バックアップは設定のバックアップ読込を使用してください。');
  return result;
 }
@@ -505,7 +520,7 @@ function importBackupState(obj){
   try{window.repairTreasuryBankBalances?.()}catch{}
 }
 $('importJson').onclick=()=>$('jsonInput').click();
- $('jsonInput').onchange=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const obj=parsePlanningJsonV243(r.result);const patchResult=importWealthHistoryV292(obj)||importIdecoHistoryV293(obj)||importPlanningPatchV242(obj);if(patchResult)alert(patchResult.message||'家計更新完了');else if(!importRuleSpec(obj))importBackupState(obj)}catch(err){alert('JSONを読み込めませんでした：'+String(err?.message||err))}finally{input.value=''}};r.onerror=()=>{alert('ファイルを開けません：'+String(r.error?.message||'不明なエラー'));input.value=''};r.readAsText(f)};
+ $('jsonInput').onchange=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const obj=parsePlanningJsonV243(r.result);const patchResult=importWealthHistoryV292(obj)||importIdecoHistoryV293(obj)||importRakutenAssetHistoryV295(obj)||importPlanningPatchV242(obj);if(patchResult)alert(patchResult.message||'家計更新完了');else if(!importRuleSpec(obj))importBackupState(obj)}catch(err){alert('JSONを読み込めませんでした：'+String(err?.message||err))}finally{input.value=''}};r.onerror=()=>{alert('ファイルを開けません：'+String(r.error?.message||'不明なエラー'));input.value=''};r.readAsText(f)};
 
 function ensureHeaderImportShortcut(){
   // Use one header shortcut without changing the sticky Import tab or its router.

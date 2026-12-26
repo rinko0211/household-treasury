@@ -3,6 +3,7 @@
 'use strict';
 const FORMAT='treasury-wealth-history-v1', KEY='wealthArchiveV292';
 const IDECO_FORMAT='treasury-ideco-history-v1', IDECO_KEY='idecoHistoryV293';
+const RAKUTEN_FORMAT='treasury-rakuten-assets-v1';
 const labels={net:'純金融資産（負債控除後）',deposits:'預金資産',investments:'金融資産（iDeCo含む）',debt:'負債',ideco:'iDeCo'};
 const accountKeys=['postal','suruga','sony','installmentSavings','fixedDeposit','mutualAid','rakutenBank','rakutenFunds','etf','ideco','sbi'];
 const validMoney=v=>Number.isSafeInteger(v)&&Math.abs(v)<=100000000000;
@@ -64,6 +65,30 @@ function prepareIdeco(st,patch){
  let added=0,duplicates=0;
  for(const row of rows){const old=index.get(row.month);if(old){if(Number(old.value)!==row.value)throw Error('既存のiDeCo評価額と異なる値があります。全件未反映: '+row.month);duplicates++}else{index.set(row.month,row);added++}}
  return {rows:[...index.values()].sort((a,b)=>a.month.localeCompare(b.month)),added,duplicates,first:rows[0].month,last:rows.at(-1).month};
+}
+function monthEnd(month){
+ const [year,mon]=month.split('-').map(Number);
+ return new Date(Date.UTC(year,mon,0)).toISOString().slice(0,10);
+}
+function validateRakutenPatch(patch){
+ if(patch?.format!==RAKUTEN_FORMAT||!Array.isArray(patch.rows)||!patch.rows.length||patch.rows.length>120)throw Error('楽天証券資産履歴JSONの形式が不正です');
+ const rows=patch.rows.map(r=>{
+  if(!r||typeof r.month!=='string'||!/^(\d{4})-(0[1-9]|1[0-2])$/.test(r.month)||!validMoney(r.total)||!validMoney(r.holdings)||!validMoney(r.cash))throw Error('楽天証券資産履歴の月・金額が不正です');
+  if(r.total<0||r.holdings<0||r.cash<0||r.holdings+r.cash<r.total-100)throw Error('楽天証券資産履歴の合計が不一致です: '+r.month);
+  return {month:r.month,total:r.total,holdings:r.holdings,cash:r.cash,domesticStocks:validMoney(r.domesticStocks)?r.domesticStocks:null,usStocks:validMoney(r.usStocks)?r.usStocks:null,mutualFunds:validMoney(r.mutualFunds)?r.mutualFunds:null,cashYen:validMoney(r.cashYen)?r.cashYen:null,cashForeignYen:validMoney(r.cashForeignYen)?r.cashForeignYen:null};
+ }).sort((a,b)=>a.month.localeCompare(b.month));
+ const unique=new Set();for(const r of rows){if(unique.has(r.month))throw Error('楽天証券資産履歴が同月重複しています');unique.add(r.month)}
+ return rows;
+}
+function prepareRakuten(st,patch){
+ const rows=validateRakutenPatch(patch),existing=Array.isArray(st?.assetSnapshots)?st.assetSnapshots:[],index=new Map(existing.map(r=>[String(r?.source_file||''),r]));
+ let added=0,duplicates=0;
+ for(const row of rows){
+  const date=monthEnd(row.month),sourceFile='screenshot-rakuten-monthly-'+row.month,old=index.get(sourceFile);
+  const snap={snapshot_date:date,snapshot_month:row.month,institution:'Rakuten Securities',asset_type:'ALL_MONTHLY_REFERENCE',market_value:row.total,invested_market_value:row.holdings,cash_balance:row.cash,cash_yen:row.cashYen,cash_foreign_yen_equivalent:row.cashForeignYen,domestic_stocks:row.domesticStocks,us_stocks:row.usStocks,mutual_funds:row.mutualFunds,source_file:sourceFile,source_note:'画像0409の楽天証券資産表（月次）',parser_version:295};
+  if(old){if(JSON.stringify({...old,snapshot_date:date,source_file:sourceFile})!==JSON.stringify(snap))throw Error('既存の楽天証券月次履歴と異なる値があります。全件未反映: '+row.month);duplicates++}else{index.set(sourceFile,snap);added++}
+ }
+ return {rows:[...index.values()],added,duplicates,first:rows[0].month,last:rows.at(-1).month};
 }
 function model(st){
  const archived=[];
@@ -238,7 +263,7 @@ if(typeof document!=='undefined'&&root.addEventListener)root.addEventListener('r
  const host=document.getElementById('householdWealthHistoryV292');
  if(lastState&&host?.offsetWidth)render(lastState);
 });
-const api={FORMAT,KEY,IDECO_FORMAT,IDECO_KEY,validate,prepare,mergeBackup,validateIdecoPatch,prepareIdeco,model,render,normalizeRow,timeline,chartGeometry,plotSvg};
+const api={FORMAT,KEY,IDECO_FORMAT,IDECO_KEY,RAKUTEN_FORMAT,validate,prepare,mergeBackup,validateIdecoPatch,prepareIdeco,validateRakutenPatch,prepareRakuten,model,render,normalizeRow,timeline,chartGeometry,plotSvg};
 root.householdWealthHistoryV292=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

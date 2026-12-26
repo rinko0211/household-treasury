@@ -124,7 +124,13 @@ function render(){
   }
   if(active==='wealth'){
     window.householdWealthHistoryV292?.render(state);
-    $('wealthBody').innerHTML=[...state.history].reverse().map(h=>`<tr><td>${h.month}</td><td>${yen(h.bank)}</td><td>${yen((h.investment||0)+(h.ideco||0)+(h.other||0))}</td><td>${yen(h.liabilities||0)}</td><td>${yen((h.bank||0)+(h.investment||0)+(h.ideco||0)+(h.other||0)-(h.liabilities||0))}</td></tr>`).join('');
+    const idecoByMonth=new Map((state.idecoHistoryV293||[]).map(row=>[row.month,row.value]));
+    $('wealthBody').innerHTML=[...state.history].reverse().map(h=>{
+      const ideco=idecoByMonth.get(h.month)??h.ideco??0;
+      const investments=(Number(h.investment)||0)+ideco+(Number(h.other)||0);
+      const net=(Number(h.bank)||0)+investments-(Number(h.liabilities)||0);
+      return `<tr><td>${esc(h.month)}</td><td>${yen(h.bank)}</td><td>${yen(investments)}</td><td>${yen(h.liabilities)}</td><td>${yen(net)}</td></tr>`;
+    }).join('');
     return;
   }
   // v214: calculate only what the visible page needs.

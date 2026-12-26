@@ -68,7 +68,7 @@ const ordinal=m=>Number(m.slice(0,4))*12+Number(m.slice(5,7));
 let metric='net',period='all';
 function render(st){
  if(typeof document==='undefined')return model(st);
- const host=document.getElementById('householdWealthHistoryV292');if(!host)return;
+ const host=document.getElementById('householdWealthHistoryV292');if(!host)return;\n if(host.parentNode?.firstElementChild!==host)host.parentNode?.prepend(host);
  const m=model(st);
  // The app month and dated legacy record remain separate even when overlapping.
  const series=[{label:'旧Excel（推計混在）',color:'#60a5fa',dash:'6 4',points:m.archive.map(r=>({month:r.date.slice(0,7),date:r.date,v:r[metric]}))},

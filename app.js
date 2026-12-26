@@ -124,13 +124,12 @@ function render(){
   }
   if(active==='wealth'){
     window.householdWealthHistoryV292?.render(state);
-    const idecoByMonth=new Map((state.idecoHistoryV293||[]).map(row=>[row.month,row.value]));
-    $('wealthBody').innerHTML=[...state.history].reverse().map(h=>{
-      const ideco=idecoByMonth.get(h.month)??h.ideco??0;
-      const investments=(Number(h.investment)||0)+ideco+(Number(h.other)||0);
-      const net=(Number(h.bank)||0)+investments-(Number(h.liabilities)||0);
-      return `<tr><td>${esc(h.month)}</td><td>${yen(h.bank)}</td><td>${yen(investments)}</td><td>${yen(h.liabilities)}</td><td>${yen(net)}</td></tr>`;
-    }).join('');
+    const rows=window.householdWealthHistoryV292?.monthlyHistoryRows(state)||[];
+    const amount=v=>v==null?'—':yen(v);
+    const sourceLabel={archive:'旧Excel',app:'アプリ',ideco:'iDeCoのみ'};
+    $('wealthBody').innerHTML=rows.map(h=>
+      `<tr><td>${esc(h.month)}<div class="tiny">${sourceLabel[h.source]||''}</div></td><td>${amount(h.deposits)}</td><td>${amount(h.investments)}</td><td>${amount(h.ideco)}</td><td>${amount(h.debt)}</td><td>${amount(h.net)}</td></tr>`
+    ).join('');
     return;
   }
   // v214: calculate only what the visible page needs.

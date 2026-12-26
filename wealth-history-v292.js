@@ -101,10 +101,19 @@ function model(st){
   const month=String(h?.month||'');if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))continue;
   const vals=['bank','investment','ideco','other','liabilities'].map(k=>h[k]===undefined?0:h[k]);
   if(!vals.every(validMoney))continue;
-  const [deposits,invest,ideco,other,debt]=vals,investments=invest+ideco+other;
-  app.set(month,{month,net:deposits+investments-debt,deposits,investments,debt,ideco:idecoByMonth.get(month)??ideco});
+  const [deposits,invest,recordedIdeco,other,debt]=vals;
+  const ideco=idecoByMonth.get(month)??recordedIdeco;
+  const investments=invest+ideco+other;
+  app.set(month,{month,net:deposits+investments-debt,deposits,investments,debt,ideco});
  }
- for(const r of archived){const month=r.date.slice(0,7);if(idecoByMonth.has(month))r.ideco=idecoByMonth.get(month)}
+ for(const r of archived){
+  const ideco=idecoByMonth.get(r.date.slice(0,7));
+  if(ideco===undefined)continue;
+  const difference=ideco-(r.ideco??0);
+  r.ideco=ideco;
+  r.investments+=difference;
+  r.net+=difference;
+ }
  return {archive:archived,app:[...app.values()].sort((a,b)=>a.month.localeCompare(b.month)),ideco:[...idecoByMonth.entries()].map(([month,value])=>({month,value})).sort((a,b)=>a.month.localeCompare(b.month))};
 }
 const fmt=n=>n===null||n===undefined?'—':new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);

@@ -2,6 +2,7 @@
 (function(root){
 'use strict';
 const FORMAT='treasury-wealth-history-v1', KEY='wealthArchiveV292';
+const IDECO_FORMAT='treasury-ideco-history-v1', IDECO_KEY='idecoHistoryV293';
 const labels={net:'純金融資産（負債控除後）',deposits:'預金資産',investments:'金融資産（iDeCo含む）',debt:'負債',ideco:'iDeCo'};
 const accountKeys=['postal','suruga','sony','installmentSavings','fixedDeposit','mutualAid','rakutenBank','rakutenFunds','etf','ideco','sbi'];
 const validMoney=v=>Number.isSafeInteger(v)&&Math.abs(v)<=100000000000;
@@ -49,19 +50,37 @@ function mergeBackup(local,incoming){
  for(const rows of [incoming,local])for(const r of Array.isArray(rows)?rows:[])try{const clean=normalizeRow(r);byDate.set(clean.date,clean)}catch{}
  return [...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
+function validateIdecoPatch(patch){
+ if(patch?.format!==IDECO_FORMAT||!Array.isArray(patch.rows)||!patch.rows.length||patch.rows.length>120)throw Error('iDeCo評価額履歴JSONの形式が不正です');
+ const rows=patch.rows.map(r=>{
+  if(!r||typeof r.month!=='string'||!/^(\d{4})-(0[1-9]|1[0-2])$/.test(r.month)||!validMoney(r.value)||r.value<0)throw Error('iDeCo評価額履歴の月・金額が不正です');
+  return {month:r.month,value:r.value,source:String(r.source||'')};
+ }).sort((a,b)=>a.month.localeCompare(b.month));
+ const unique=new Set();for(const r of rows){if(unique.has(r.month))throw Error('iDeCo評価額履歴が同月重複しています');unique.add(r.month)}
+ return rows;
+}
+function prepareIdeco(st,patch){
+ const rows=validateIdecoPatch(patch),existing=Array.isArray(st?.[IDECO_KEY])?st[IDECO_KEY]:[],index=new Map(existing.map(r=>[r.month,r]));
+ let added=0,duplicates=0;
+ for(const row of rows){const old=index.get(row.month);if(old){if(Number(old.value)!==row.value)throw Error('既存のiDeCo評価額と異なる値があります。全件未反映: '+row.month);duplicates++}else{index.set(row.month,row);added++}}
+ return {rows:[...index.values()].sort((a,b)=>a.month.localeCompare(b.month)),added,duplicates,first:rows[0].month,last:rows.at(-1).month};
+}
 function model(st){
  const archived=[];
  for(const r of Array.isArray(st?.[KEY])?st[KEY]:[])try{archived.push(normalizeRow(r))}catch{}
  archived.sort((a,b)=>a.date.localeCompare(b.date));
+ const idecoByMonth=new Map();
+ for(const r of Array.isArray(st?.[IDECO_KEY])?st[IDECO_KEY]:[])if(/^\d{4}-(0[1-9]|1[0-2])$/.test(String(r?.month||''))&&validMoney(r?.value))idecoByMonth.set(r.month,r.value);
  const app=new Map();
  for(const h of Array.isArray(st?.history)?st.history:[]){
   const month=String(h?.month||'');if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))continue;
   const vals=['bank','investment','ideco','other','liabilities'].map(k=>h[k]===undefined?0:h[k]);
   if(!vals.every(validMoney))continue;
   const [deposits,invest,ideco,other,debt]=vals,investments=invest+ideco+other;
-  app.set(month,{month,net:deposits+investments-debt,deposits,investments,debt,ideco});
+  app.set(month,{month,net:deposits+investments-debt,deposits,investments,debt,ideco:idecoByMonth.get(month)??ideco});
  }
- return {archive:archived,app:[...app.values()].sort((a,b)=>a.month.localeCompare(b.month))};
+ for(const r of archived){const month=r.date.slice(0,7);if(idecoByMonth.has(month))r.ideco=idecoByMonth.get(month)}
+ return {archive:archived,app:[...app.values()].sort((a,b)=>a.month.localeCompare(b.month)),ideco:[...idecoByMonth.entries()].map(([month,value])=>({month,value})).sort((a,b)=>a.month.localeCompare(b.month))};
 }
 const fmt=n=>n===null||n===undefined?'—':new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 const man=n=>n===null||n===undefined?'—':(n/10000).toLocaleString('ja-JP',{maximumFractionDigits:1})+'万円';
@@ -219,7 +238,7 @@ if(typeof document!=='undefined'&&root.addEventListener)root.addEventListener('r
  const host=document.getElementById('householdWealthHistoryV292');
  if(lastState&&host?.offsetWidth)render(lastState);
 });
-const api={FORMAT,KEY,validate,prepare,mergeBackup,model,render,normalizeRow,timeline,chartGeometry,plotSvg};
+const api={FORMAT,KEY,IDECO_FORMAT,IDECO_KEY,validate,prepare,mergeBackup,validateIdecoPatch,prepareIdeco,model,render,normalizeRow,timeline,chartGeometry,plotSvg};
 root.householdWealthHistoryV292=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

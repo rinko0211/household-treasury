@@ -82,6 +82,16 @@ for(const [range,count] of [['3',3],['6',6],['12',12],['36',36],['60',60],['all'
 }
 assert.deepEqual(assetChart.PERIODS.map(r=>r[0]),['3','6','12','36','60','all']);
 assert.deepEqual(assetState,beforeAssets);
+const excelRow=(date,investments)=>({date,investments});
+const excelBackfill={wealthArchiveV292:[excelRow('2019-01-10',500000),excelRow('2019-02-10',520000),excelRow('2019-03-10',540000)],assetSnapshots:[snap('2019-02-28',999000)]};
+const excelModel=assetChart.buildModel(excelBackfill,'all');
+assert.deepEqual(excelModel.points.map(r=>r.month),['2019-01','2019-02','2019-03']);
+assert.equal(excelModel.points[0].total,500000);
+assert.equal(excelModel.points[0].source,'excel');
+assert.equal(excelModel.points[1].total,999000);
+assert.equal(excelModel.points[1].source,'rakuten');
+assert.deepEqual(excelModel.sourceCounts,{excel:2,rakuten:1});
+assert.match(assetChart.plotSvg(excelModel,660),/旧Excel/);
 const sparse=assetChart.buildModel({assetSnapshots:[snap('2020-01-01',1000),snap('2025-10-01',2000),snap('2025-12-01',3000)]},'3');
 assert.deepEqual(sparse.points.map(r=>r.month),['2025-10','2025-12']);
 assert.match(assetChart.plotSvg(sparse,315),/data-asset-series="total" d="M[^"]* M/);

@@ -19,6 +19,19 @@
   function buildModel(inputState,range='all'){
     const st=inputState||stateNow();
     const byMonth=new Map();
+    // Backfill long-range months from the imported Excel household history.
+    // Rakuten snapshots below override Excel for overlapping months.
+    const excelRows=Array.isArray(st.wealthArchiveV292)?st.wealthArchiveV292:[];
+    excelRows.forEach((row,index)=>{
+      const date=String(row?.date||'').slice(0,10);
+      const value=finite(row?.investments)?Number(row.investments):null;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||value===null||value<0)return;
+      const parsed=new Date(date+'T00:00:00Z');
+      if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)return;
+      const month=date.slice(0,7),old=byMonth.get(month);
+      if(!old||date>=old.date)byMonth.set(month,{month,date,total:value,holdings:value,cash:null,
+        institution:'旧Excel',source:'excel',sourceFile:'wealthArchiveV292',parserVersion:292,__index:index});
+    });
     const raw=Array.isArray(st.assetSnapshots)?st.assetSnapshots:[];
     raw.forEach((snap,index)=>{
       const date=String(snap?.snapshot_date||snap?.date||'').slice(0,10);
@@ -34,7 +47,7 @@
       if(total===null&&holdings===null&&cash===null)return;
       const month=date.slice(0,7),old=byMonth.get(month);
       // Use a single actual observation per month, never an average or sum.
-      if(!old||date>=old.date)byMonth.set(month,{month,date,total,holdings,cash,institution,sourceFile:String(snap?.source_file||''),parserVersion:Number(snap?.parser_version)||0,__index:index});
+      if(!old||old.source==='excel'||date>=old.date)byMonth.set(month,{month,date,total,holdings,cash,institution,source:'rakuten',sourceFile:String(snap?.source_file||''),parserVersion:Number(snap?.parser_version)||0,__index:index});
     });
     const all=[...byMonth.values()].sort((a,b)=>a.month.localeCompare(b.month));
     const end=all.at(-1)?.month;
@@ -43,6 +56,7 @@
     const points=all.filter(p=>ordinal(p.month)>=cutoff);
     const latest=points.at(-1)||null,first=points[0]||null;
     return {points,latest,first,totalMonths:all.length,range:String(range),
+      sourceCounts:{excel:all.filter(p=>p.source==='excel').length,rakuten:all.filter(p=>p.source==='rakuten').length},
       totalChange:latest&&first&&latest!==first&&finite(latest.total)&&finite(first.total)?latest.total-first.total:null};
   }
 
@@ -55,8 +69,8 @@
     card=document.createElement('div');
     card.id=CARD_ID;card.className='card';card.style.marginBottom='12px';
     card.innerHTML=`
-      <div class="title" style="margin-bottom:3px">投資資産推移（楽天証券）</div>
-      <div class="tiny">各月の最新評価額を表示します。家計全体（iDeCo含む）は資産推移の金融資産をご覧ください。</div>
+      <div class="title" style="margin-bottom:3px">投資資産推移（楽天証券＋旧Excel）</div>
+      <div class="tiny">楽天証券の月次評価額を優先し、記録のない月は旧Excelの金融資産履歴で補完します。旧Excelの金融資産には、当時のiDeCo記録が含まれる場合があります。</div>
       <div class="controls" style="margin:10px 0;flex-wrap:wrap;gap:5px" id="assetChartPeriodsV100">
       ${PERIODS.map(([v,label])=>`<button type="button" class="btn secondary" data-asset-period="${v}" aria-pressed="false" style="font-size:13px;padding:6px 10px;min-width:0">${label}</button>`).join('')}
       </div>
@@ -120,7 +134,7 @@
     for(let m=start+step;m<end;m+=step)if(end-m>=step*.65)ticks.push(m);
     if(end!==start&&x(end)-x(ticks.at(-1))>=51)ticks.push(end);
     const axis=ticks.map(m=>`<text x="${Math.min(W-25,Math.max(25,x(m)))}" y="${H-10}" text-anchor="middle" fill="#c3cedb" font-size="12">${monthAt(m).slice(2).replace('-','/')}</text>`).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="楽天証券の月別投資資産推移（万円）" style="width:100%;height:auto;display:block"><text x="${L}" y="13" fill="#c3cedb" font-size="12">万円</text>${grid}${paths}${axis}</svg>`;
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="楽天証券と旧Excelの月別投資資産推移（万円）" style="width:100%;height:auto;display:block"><text x="${L}" y="13" fill="#c3cedb" font-size="12">万円</text>${grid}${paths}${axis}</svg>`;
   }
 
   function renderAssetChart(){
@@ -136,8 +150,8 @@
     if(host)host.innerHTML=plotSvg(model,host.clientWidth||660)||'<div class="muted" style="padding:22px 0">資産残高CSVまたは月次履歴JSONを取り込むと表示されます。</div>';
     const coverage=document.getElementById('assetChartCoverageV100');
     if(coverage)coverage.textContent=model.points.length?
-      `${model.first.month}〜${model.latest.month} · ${model.points.length}か月分（全${model.totalMonths}か月） · 最新記録 ${model.latest.date}。未記録月は補間しません。`:
-      '楽天証券の取込履歴がありません。';
+      `${model.first.month}〜${model.latest.month} · ${model.points.length}か月分（全${model.totalMonths}か月） · 楽天証券 ${model.sourceCounts.rakuten}か月／旧Excel ${model.sourceCounts.excel}か月 · 最新記録 ${model.latest.date}。未記録月は補間しません。`:
+      '楽天証券または旧Excelの資産履歴がありません。';
     return model;
   }
   root.householdAssetChartV100={buildModel,plotSvg,render:renderAssetChart};

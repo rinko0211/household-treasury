@@ -489,8 +489,9 @@ function importIdecoHistoryV293(obj){
  const api=wealthImportApiV295();
  const p=api.prepareIdeco(state,obj);
  const latest=p.rows.at(-1);
+ const needsCurrent=Number(state.assets?.ideco||0)!==latest.value;
  const message='iDeCo評価額履歴 '+p.first+'〜'+p.last+'\n追加 '+p.added+'件 / 反映済み '+p.duplicates+'件\n最新評価額 '+yen(latest.value)+' を現在残高のiDeCoに反映します。';
- if(!p.added)return {source:'iDeCo評価額履歴',added:0,duplicates:p.duplicates,review:0,skipped:true,message};
+ if(!p.added&&!needsCurrent)return {source:'iDeCo評価額履歴',added:0,duplicates:p.duplicates,review:0,skipped:true,message};
  if(!confirm(message+'\n\n保存しますか？'))return {source:'iDeCo評価額履歴',added:0,skipped:true,message:'更新をキャンセルしました。'};
  window.treasuryRecoverySnapshot?.('iDeCo評価額履歴取込直前');
  const next={...state,[api.IDECO_KEY]:p.rows,assets:{...state.assets,ideco:latest.value}};
@@ -504,8 +505,9 @@ function importRakutenAssetHistoryV295(obj){
  const api=wealthImportApiV295();
  const p=api.prepareRakuten(state,obj);
  const latest=p.rows.filter(r=>r?.institution==='Rakuten Securities').sort((a,b)=>String(a.snapshot_month||a.snapshot_date||'').localeCompare(String(b.snapshot_month||b.snapshot_date||''))).at(-1);
+ const needsCurrent=Number(state.assets?.investment||0)!==latest.market_value;
  const message='楽天証券の月次資産履歴 '+p.first+'〜'+p.last+'\n追加 '+p.added+'件 / 反映済み '+p.duplicates+'件\n最新資産 '+yen(latest.market_value)+' を現在残高の投資に反映します。';
- if(!p.added)return {source:'楽天証券月次資産履歴',added:0,duplicates:p.duplicates,review:0,skipped:true,message};
+ if(!p.added&&!needsCurrent)return {source:'楽天証券月次資産履歴',added:0,duplicates:p.duplicates,review:0,skipped:true,message};
  if(!confirm(message+'\n\n保存しますか？'))return {source:'楽天証券月次資産履歴',added:0,skipped:true,message:'更新をキャンセルしました。'};
  window.treasuryRecoverySnapshot?.('楽天証券月次資産履歴取込直前');
  const next={...state,assetSnapshots:p.rows,assets:{...state.assets,investment:latest.market_value}};

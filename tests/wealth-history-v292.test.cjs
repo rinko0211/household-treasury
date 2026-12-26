@@ -26,8 +26,32 @@ assert.ok(app.includes('importWealthHistoryV292(obj)||importPlanningPatchV242(ob
 assert.ok(app.includes('householdWealthHistoryV292?.render(state)'));
 assert.ok(app.includes('mergeBackup(local.wealthArchiveV292,out.wealthArchiveV292)'));
 assert.ok(html.includes('id="householdWealthHistoryV292"'));
-assert.ok(html.indexOf('wealth-history-v292.js?v=292')<html.indexOf('app.js?v=292'));
-assert.ok(sw.includes('"./wealth-history-v292.js?v=292"')&&sw.includes('"./app.js?v=292"'));
+const moduleUrl=html.match(/wealth-history-v292\.js\?v=\d+/)?.[0];
+assert.ok(moduleUrl&&html.indexOf(moduleUrl)<html.indexOf('app.js?v=292'));
+assert.ok(sw.includes('"./'+moduleUrl+'"')&&sw.includes('"./app.js?v=292"'));
+const combined=h.timeline(m),archive=h.timeline(m,'archive'),appRows=h.timeline(m,'app');
+assert.equal(combined.length,2); assert.equal(combined[1].source,'app'); assert.equal(combined[1].net,970);
+assert.equal(archive[1].net,1160); assert.equal(archive[1].source,'archive'); assert.equal(appRows.length,1);
+assert.deepEqual(h.timeline(m,'combined','1').map(r=>r.month),['2020-02']);
+const beforePlot=structuredClone(updated);
+for(const width of [315,660,960]){
+ const plot=h.plotSvg(combined,'overview',width,'2020-02');
+ assert.equal(plot.geometry.W,width); assert.ok(plot.geometry.y(0)<plot.geometry.y(-30));
+ assert.ok(plot.svg.includes('data-wealth-series="金融資産"'));
+ assert.ok(plot.svg.includes('data-wealth-series="預金"'));
+ assert.ok(plot.svg.includes('data-wealth-series="負債"'));
+ assert.ok(plot.svg.includes('data-wealth-line="net"'));
+ assert.ok(plot.svg.includes('stroke-dasharray="3 4"'));
+ assert.ok(plot.svg.includes('wealthPickDotV292'));
+}
+const gaps=h.timeline(h.model({[h.KEY]:[row('2020-01-10'),blankDebt]}));
+const gapPlot=h.plotSvg(gaps,'overview',315).svg;
+assert.equal((gapPlot.match(/data-wealth-series="負債"/g)||[]).length,1);
+assert.equal((gapPlot.match(/data-wealth-line="net"/g)||[]).length,2);
+assert.ok(!gapPlot.match(/data-wealth-line="net" d="[^"]* L/));
+assert.ok(!h.plotSvg([], 'overview',315).svg);
+assert.deepEqual(updated,beforePlot);
+console.log('WEALTH_COMBINED_CHART_PASS');
 console.log('WEALTH_HISTORY_V292_PASS');
 const vm=require('node:vm');
 const src=app.split('// PLANNING_PATCH_V242_BEGIN')[1].split('// PLANNING_PATCH_V242_END')[0];

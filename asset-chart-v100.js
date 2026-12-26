@@ -4,194 +4,161 @@
   root.__assetChartV100 = true;
 
   const CARD_ID = 'assetHistoryChartV100';
-  const finite = v => v !== null && v !== '' && Number.isFinite(Number(v));
+  const PERIODS = [['3','3か月'],['6','6か月'],['12','1年'],['36','3年'],['60','5年'],['all','全期間']];
+  const finite = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
   const yen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(Number(n)||0);
-  const short = n => {
-    const v=Math.abs(Number(n)||0), s=Number(n)<0?'-':'';
-    if(v>=1000000)return `${s}${(v/1000000).toFixed(v>=10000000?0:1)}百万円`;
-    if(v>=10000)return `${s}${(v/10000).toFixed(v>=100000?0:1)}万円`;
-    return `${s}${Math.round(v).toLocaleString('ja-JP')}円`;
-  };
+  const ordinal = m => Number(m.slice(0,4))*12+Number(m.slice(5,7))-1;
+  const monthAt = o => String(Math.floor(o/12)).padStart(4,'0')+'-'+String(o%12+1).padStart(2,'0');
+  let period='12';
 
   function stateNow(){
     try { return (root.getTreasuryStateRaw || root.getTreasuryState)?.() || {}; }
     catch { return {}; }
   }
 
-  function buildModel(inputState){
-    const st = inputState || stateNow();
-    const raw = Array.isArray(st.assetSnapshots) ? st.assetSnapshots : [];
-    const byDate = new Map();
-
+  function buildModel(inputState,range='all'){
+    const st=inputState||stateNow();
+    const byMonth=new Map();
+    const raw=Array.isArray(st.assetSnapshots)?st.assetSnapshots:[];
     raw.forEach((snap,index)=>{
       const date=String(snap?.snapshot_date||snap?.date||'').slice(0,10);
-      const total=finite(snap?.market_value) ? Number(snap.market_value) : null;
-      const holdings=finite(snap?.invested_market_value) ? Number(snap.invested_market_value) : null;
-      const cash=finite(snap?.cash_balance) ? Number(snap.cash_balance) : null;
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || (total===null && holdings===null && cash===null)) return;
-      byDate.set(date,{
-        date,
-        total,
-        holdings,
-        cash,
-        institution:String(snap?.institution||''),
-        sourceFile:String(snap?.source_file||''),
-        parserVersion:Number(snap?.parser_version)||0,
-        __index:index
-      });
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+      const parsed=new Date(date+'T00:00:00Z');
+      if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)return;
+      // The imported asset chart is a Rakuten Securities series, not a sum of unlike accounts.
+      const institution=String(snap?.institution||'');
+      if(institution&&!/rakuten|楽天/.test(institution.toLowerCase()))return;
+      const total=finite(snap?.market_value)?Number(snap.market_value):null;
+      const holdings=finite(snap?.invested_market_value)?Number(snap.invested_market_value):null;
+      const cash=finite(snap?.cash_balance)?Number(snap.cash_balance):null;
+      if(total===null&&holdings===null&&cash===null)return;
+      const month=date.slice(0,7),old=byMonth.get(month);
+      // Use a single actual observation per month, never an average or sum.
+      if(!old||date>=old.date)byMonth.set(month,{month,date,total,holdings,cash,institution,sourceFile:String(snap?.source_file||''),parserVersion:Number(snap?.parser_version)||0,__index:index});
     });
-
-    const points=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.__index-b.__index);
-    const latest=points.at(-1)||null;
-    const first=points[0]||null;
-    return {
-      points,
-      latest,
-      first,
-      totalChange: latest&&first&&finite(latest.total)&&finite(first.total) ? latest.total-first.total : null
-    };
+    const all=[...byMonth.values()].sort((a,b)=>a.month.localeCompare(b.month));
+    const end=all.at(-1)?.month;
+    const limit=PERIODS.some(([v])=>v===String(range))&&range!=='all'?Number(range):null;
+    const cutoff=end&&limit?ordinal(end)-limit+1:-Infinity;
+    const points=all.filter(p=>ordinal(p.month)>=cutoff);
+    const latest=points.at(-1)||null,first=points[0]||null;
+    return {points,latest,first,totalMonths:all.length,range:String(range),
+      totalChange:latest&&first&&latest!==first&&finite(latest.total)&&finite(first.total)?latest.total-first.total:null};
   }
 
   function ensureUi(){
-    if(typeof document==='undefined') return null;
+    if(typeof document==='undefined')return null;
     let card=document.getElementById(CARD_ID);
-    if(card) return card;
+    if(card)return card;
     const wealth=document.getElementById('wealth');
-    if(!wealth) return null;
+    if(!wealth)return null;
     card=document.createElement('div');
-    card.id=CARD_ID;
-    card.className='card';
-    card.style.marginBottom='12px';
+    card.id=CARD_ID;card.className='card';card.style.marginBottom='12px';
     card.innerHTML=`
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap">
-        <div>
-          <div class="title" style="margin-bottom:3px">投資資産推移 <span class="tag">v100</span></div>
-          <div class="tiny">楽天証券の資産残高CSVを読み込むと自動で履歴化します。手動スナップショットは不要です。</div>
-        </div>
+      <div class="title" style="margin-bottom:3px">投資資産推移（楽天証券）</div>
+      <div class="tiny">各月の最新評価額を表示します。家計全体（iDeCo含む）は資産推移の金融資産をご覧ください。</div>
+      <div class="controls" style="margin:10px 0;flex-wrap:wrap;gap:5px" id="assetChartPeriodsV100">
+      ${PERIODS.map(([v,label])=>`<button type="button" class="btn secondary" data-asset-period="${v}" aria-pressed="false" style="font-size:13px;padding:6px 10px;min-width:0">${label}</button>`).join('')}
       </div>
       <div id="assetChartSummaryV100" class="form" style="margin-top:12px"></div>
       <div id="assetChartLegendV100" class="controls" style="margin:10px 0 4px;flex-wrap:wrap"></div>
-      <div id="assetChartPlotV100" style="position:relative;min-height:270px"></div>
+      <div id="assetChartPlotV100" style="position:relative;min-height:220px"></div>
       <div id="assetChartCoverageV100" class="tiny" style="margin-top:8px"></div>`;
     wealth.prepend(card);
+    card.querySelectorAll('[data-asset-period]').forEach(b=>b.onclick=()=>{period=b.dataset.assetPeriod;renderAssetChart()});
     return card;
   }
 
   function renderSummary(model){
     const host=document.getElementById('assetChartSummaryV100');
-    if(!host) return;
-    if(!model.latest){
-      host.innerHTML='';
-      return;
-    }
-    const latest=model.latest;
-    const change=model.totalChange;
+    if(!host)return;
+    if(!model.latest){host.innerHTML='';return}
+    const latest=model.latest,change=model.totalChange;
     const cell=(label,value,cls='')=>`<div><span class="muted">${label}</span><b class="${cls}" style="display:block;font-size:20px;margin-top:5px">${value}</b></div>`;
     host.innerHTML=[
       cell('最新 資産合計',finite(latest.total)?yen(latest.total):'—'),
       cell('保有商品',finite(latest.holdings)?yen(latest.holdings):'—'),
       cell('預り金',finite(latest.cash)?yen(latest.cash):'—'),
-      cell('初回比',change===null?'—':`${change>=0?'+':''}${yen(change)}`,change===null?'':change>=0?'good':'bad')
+      cell('表示期間の増減',change===null?'—':`${change>=0?'+':''}${yen(change)}`,change===null?'':change>=0?'good':'bad')
     ].join('');
   }
 
+  const SERIES=[
+    {key:'total',label:'資産合計',stroke:'#eef4ff',width:3},
+    {key:'holdings',label:'保有商品',stroke:'#7dd3fc',width:2},
+    {key:'cash',label:'預り金',stroke:'#6ee7b7',width:2}
+  ];
   function renderLegend(model){
     const host=document.getElementById('assetChartLegendV100');
-    if(!host) return;
-    const hasTotal=model.points.some(p=>finite(p.total));
-    const hasHoldings=model.points.some(p=>finite(p.holdings));
-    const hasCash=model.points.some(p=>finite(p.cash));
-    const item=(label,stroke,enabled)=>enabled?`<span class="pill" style="padding:5px 9px"><span style="display:inline-block;width:18px;height:3px;background:${stroke};vertical-align:middle;margin-right:6px"></span>${label}</span>`:'';
-    host.innerHTML=[
-      item('資産合計','#eef4ff',hasTotal),
-      item('保有商品','#7dd3fc',hasHoldings),
-      item('預り金','#6ee7b7',hasCash)
-    ].join('');
+    if(!host)return;
+    host.innerHTML=SERIES.filter(s=>model.points.some(p=>finite(p[s.key]))).map(s=>`<span class="pill" style="padding:5px 9px"><span style="display:inline-block;width:18px;height:3px;background:${s.stroke};vertical-align:middle;margin-right:6px"></span>${s.label}</span>`).join('');
   }
 
-  function renderPlot(model){
-    const host=document.getElementById('assetChartPlotV100');
-    if(!host) return;
-    if(!model.points.length){
-      host.innerHTML='<div class="muted" style="padding:22px 0">資産残高CSVを読み込むと、ここに資産推移が表示されます。</div>';
-      return;
-    }
-
-    const W=1000,H=310,L=76,R=18,T=18,B=48,pw=W-L-R,ph=H-T-B;
-    const series=[
-      {key:'total',stroke:'#eef4ff',width:3.5},
-      {key:'holdings',stroke:'#7dd3fc',width:2.2},
-      {key:'cash',stroke:'#6ee7b7',width:2.2}
-    ].map(s=>({...s,points:model.points.map((p,index)=>({index,date:p.date,value:p[s.key]})).filter(p=>finite(p.value))}))
-      .filter(s=>s.points.length);
-
-    const values=series.flatMap(s=>s.points.map(p=>Number(p.value)));
-    if(!values.length){
-      host.innerHTML='<div class="muted">表示できる資産値がありません。</div>';
-      return;
-    }
-
-    const lo=Math.min(...values),hi=Math.max(...values);
-    const span=Math.max(1,hi-lo);
-    const pad=Math.max(span*0.12,Math.abs(hi)*0.03,1000);
-    const minV=Math.max(0,lo-pad),maxV=Math.max(minV+1,hi+pad);
-    const maxIndex=Math.max(1,model.points.length-1);
-    const x=i=>L+(i/maxIndex)*pw;
-    const y=v=>T+((maxV-Number(v))/Math.max(1,maxV-minV))*ph;
-    const grid=[];
-    for(let i=0;i<=4;i++){
-      const yy=T+ph*i/4,val=maxV-(maxV-minV)*i/4;
-      grid.push(`<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="#2b3b5d"/><text x="${L-8}" y="${yy+4}" fill="#9fb0cc" font-size="11" text-anchor="end">${short(val)}</text>`);
-    }
+  function plotSvg(model,width=660){
+    if(!model.points.length)return '';
+    const W=Math.max(285,Math.min(1400,Math.floor(width||660))),H=W<500?270:310,L=W<500?47:62,R=18,T=23,B=34,pw=W-L-R,ph=H-T-B;
+    const series=SERIES.map(s=>({...s,points:model.points.filter(p=>finite(p[s.key])).map(p=>({m:ordinal(p.month),date:p.date,value:p[s.key]}))})).filter(s=>s.points.length);
+    const values=series.flatMap(s=>s.points.map(p=>p.value));
+    if(!values.length)return '';
+    const lo=Math.min(...values),hi=Math.max(...values),span=Math.max(1,hi-lo),pad=Math.max(span*.12,Math.abs(hi)*.03,1000);
+    const minV=Math.min(0,lo-pad),maxV=Math.max(minV+1,hi+pad);
+    const start=ordinal(model.first.month),end=ordinal(model.latest.month),months=end-start+1;
+    const x=m=>L+(months===1?.5:(m-start)/(months-1))*pw;
+    const y=v=>T+(maxV-v)/(maxV-minV)*ph;
+    const grid=Array.from({length:5},(_,i)=>{const yy=T+ph*i/4,val=maxV-(maxV-minV)*i/4;
+      return `<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="#2b3b5d"/><text x="${L-7}" y="${yy+4}" fill="#c3cedb" font-size="11" text-anchor="end">${(val/10000).toLocaleString('ja-JP',{maximumFractionDigits:1})}</text>`;}).join('');
     const paths=series.map(s=>{
-      if(s.points.length===1){
-        const p=s.points[0];
-        return `<circle cx="${x(p.index)}" cy="${y(p.value)}" r="5" fill="${s.stroke}"><title>${p.date} ${yen(p.value)}</title></circle>`;
-      }
-      const d=s.points.map((p,i)=>`${i?'L':'M'}${x(p.index).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
-      const dots=s.points.map(p=>`<circle cx="${x(p.index)}" cy="${y(p.value)}" r="3.3" fill="${s.stroke}"><title>${p.date} ${yen(p.value)}</title></circle>`).join('');
-      return `<path d="${d}" fill="none" stroke="${s.stroke}" stroke-width="${s.width}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
+      // Do not join across an unrecorded month, and retain dots for isolated observations.
+      let path='',prev=null;
+      for(const p of s.points){path+=(prev&&p.m===prev.m+1?' L':' M')+x(p.m).toFixed(1)+','+y(p.value).toFixed(1);prev=p}
+      const dots=s.points.map(p=>`<circle cx="${x(p.m)}" cy="${y(p.value)}" r="${months>60?2.5:3.5}" fill="${s.stroke}"><title>${p.date} ${s.label} ${yen(p.value)}</title></circle>`).join('');
+      return `<path data-asset-series="${s.key}" d="${path.trim()}" fill="none" stroke="${s.stroke}" stroke-width="${s.width}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
     }).join('');
-
-    const first=model.points[0],last=model.points.at(-1);
-    host.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${grid.join('')}${paths}<text x="${L}" y="${H-15}" fill="#9fb0cc" font-size="11">${first.date}</text><text x="${W-R}" y="${H-15}" fill="#9fb0cc" font-size="11" text-anchor="end">${last.date}</text></svg>`;
+    const maxTicks=Math.max(2,Math.floor(pw/63));
+    const step=[1,2,3,6,12,24,36,60,120,240,480].find(n=>Math.ceil(months/n)<=maxTicks)||Math.ceil(months/maxTicks);
+    const ticks=[start];
+    for(let m=start+step;m<end;m+=step)if(end-m>=step*.65)ticks.push(m);
+    if(end!==start&&x(end)-x(ticks.at(-1))>=51)ticks.push(end);
+    const axis=ticks.map(m=>`<text x="${Math.min(W-25,Math.max(25,x(m)))}" y="${H-10}" text-anchor="middle" fill="#c3cedb" font-size="12">${monthAt(m).slice(2).replace('-','/')}</text>`).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="楽天証券の月別投資資産推移（万円）" style="width:100%;height:auto;display:block"><text x="${L}" y="13" fill="#c3cedb" font-size="12">万円</text>${grid}${paths}${axis}</svg>`;
   }
 
   function renderAssetChart(){
-    if(typeof document==='undefined') return buildModel();
-    ensureUi();
-    const model=buildModel();
-    renderSummary(model);
-    renderLegend(model);
-    renderPlot(model);
+    if(typeof document==='undefined')return buildModel();
+    const card=ensureUi();
+    if(!card)return;
+    const model=buildModel(undefined,period);
+    card.querySelectorAll('[data-asset-period]').forEach(b=>{
+      const active=b.dataset.assetPeriod===period;b.setAttribute('aria-pressed',String(active));b.classList.toggle('secondary',!active);
+    });
+    renderSummary(model);renderLegend(model);
+    const host=document.getElementById('assetChartPlotV100');
+    if(host)host.innerHTML=plotSvg(model,host.clientWidth||660)||'<div class="muted" style="padding:22px 0">資産残高CSVまたは月次履歴JSONを取り込むと表示されます。</div>';
     const coverage=document.getElementById('assetChartCoverageV100');
-    if(coverage){
-      coverage.textContent=model.points.length
-        ? `${model.points.length}日分の資産スナップショット · 最新 ${model.latest.date}`
-        : '楽天証券 assetbalance(all) CSV の取込履歴を表示します。';
-    }
+    if(coverage)coverage.textContent=model.points.length?
+      `${model.first.month}〜${model.latest.month} · ${model.points.length}か月分（全${model.totalMonths}か月） · 最新記録 ${model.latest.date}。未記録月は補間しません。`:
+      '楽天証券の取込履歴がありません。';
     return model;
   }
-
-  root.householdAssetChartV100={buildModel,render:renderAssetChart};
-
-  if(typeof module!=='undefined' && module.exports) module.exports={buildModel};
+  root.householdAssetChartV100={buildModel,plotSvg,render:renderAssetChart};
+  if(typeof module!=='undefined'&&module.exports)module.exports={buildModel,plotSvg,PERIODS};
 
   if(typeof document!=='undefined'){
-    const prev=typeof root.render==='function' ? root.render : (typeof render==='function'?render:null);
-    if(prev && !root.__assetChartRenderWrapV100){
+    const prev=typeof root.render==='function'?root.render:(typeof render==='function'?render:null);
+    if(prev&&!root.__assetChartRenderWrapV100){
       root.__assetChartRenderWrapV100=true;
       root.render=function renderWithAssetChartV100(){
         const out=prev.apply(this,arguments);
-        try{renderAssetChart()}catch(e){console.error('asset chart v100',e)}
+        try{if(document.getElementById('wealth')?.classList.contains('active'))renderAssetChart()}catch(e){console.error('asset chart v100',e)}
         return out;
       };
-      try{render= root.render}catch{}
+      try{render=root.render}catch{}
     }
-    const boot=()=>{try{renderAssetChart()}catch(e){console.error('asset chart v100',e)}};
+    const boot=()=>{try{if(document.getElementById('wealth')?.classList.contains('active'))renderAssetChart()}catch(e){console.error('asset chart v100',e)}};
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
     else setTimeout(boot,0);
     root.addEventListener?.('treasury:pagechange',e=>{if(e?.detail?.page==='wealth')boot()});
     root.addEventListener?.('pageshow',boot);
+    root.addEventListener?.('resize',boot);
   }
 })();

@@ -470,10 +470,23 @@ function importWealthHistoryV292(obj){
  window.cloudSyncOnLocalSave?.();
  return {source:'旧資産履歴',read:p.added+p.duplicates,added:p.added,duplicates:p.duplicates,review:0,message};
 }
+function wealthImportApiV295(){
+ const loaded=window.householdWealthHistoryV292;
+ if(loaded?.prepareIdeco&&loaded?.prepareRakuten)return loaded;
+ const money=v=>Number.isSafeInteger(v)&&Math.abs(v)<=100000000000;
+ const idecoRows=patch=>{
+  if(patch?.format!=='treasury-ideco-history-v1'||!Array.isArray(patch.rows)||!patch.rows.length)throw Error('iDeCo評価額履歴JSONの形式が不正です');
+  const out=patch.rows.map(r=>{if(!r||!/^(\d{4})-(0[1-9]|1[0-2])$/.test(String(r.month||''))||!money(r.value)||r.value<0)throw Error('iDeCo評価額履歴の月・金額が不正です');return{month:r.month,value:r.value,source:String(r.source||'')}}).sort((a,b)=>a.month.localeCompare(b.month));
+  if(new Set(out.map(r=>r.month)).size!==out.length)throw Error('iDeCo評価額履歴が同月重複しています');return out;
+ };
+ const prepareIdeco=(st,patch)=>{const rows=idecoRows(patch),index=new Map((Array.isArray(st?.idecoHistoryV293)?st.idecoHistoryV293:[]).map(r=>[r.month,r]));let added=0,duplicates=0;for(const r of rows){const old=index.get(r.month);if(old){if(Number(old.value)!==r.value)throw Error('既存のiDeCo評価額と異なる値があります。全件未反映: '+r.month);duplicates++}else{index.set(r.month,r);added++}}return{rows:[...index.values()].sort((a,b)=>a.month.localeCompare(b.month)),added,duplicates,first:rows[0].month,last:rows.at(-1).month};};
+ const end=m=>{const [y,mo]=m.split('-').map(Number);return new Date(Date.UTC(y,mo,0)).toISOString().slice(0,10)};
+ const prepareRakuten=(st,patch)=>{if(patch?.format!=='treasury-rakuten-assets-v1'||!Array.isArray(patch.rows)||!patch.rows.length)throw Error('楽天証券資産履歴JSONの形式が不正です');const rows=patch.rows.map(r=>{if(!r||!/^(\d{4})-(0[1-9]|1[0-2])$/.test(String(r.month||''))||!money(r.total)||!money(r.holdings)||!money(r.cash)||r.total<0||r.holdings<0||r.cash<0||r.holdings+r.cash<r.total-100)throw Error('楽天証券資産履歴の金額が不正です: '+r.month);return r}).sort((a,b)=>a.month.localeCompare(b.month));if(new Set(rows.map(r=>r.month)).size!==rows.length)throw Error('楽天証券資産履歴が同月重複しています');const index=new Map((Array.isArray(st?.assetSnapshots)?st.assetSnapshots:[]).map(r=>[String(r?.source_file||''),r]));let added=0,duplicates=0;for(const r of rows){const sourceFile='screenshot-rakuten-monthly-'+r.month,old=index.get(sourceFile),snap={snapshot_date:end(r.month),snapshot_month:r.month,institution:'Rakuten Securities',asset_type:'ALL_MONTHLY_REFERENCE',market_value:r.total,invested_market_value:r.holdings,cash_balance:r.cash,cash_yen:money(r.cashYen)?r.cashYen:null,cash_foreign_yen_equivalent:money(r.cashForeignYen)?r.cashForeignYen:null,domestic_stocks:money(r.domesticStocks)?r.domesticStocks:null,us_stocks:money(r.usStocks)?r.usStocks:null,mutual_funds:money(r.mutualFunds)?r.mutualFunds:null,source_file:sourceFile,source_note:'画像0409の楽天証券資産表（月次）',parser_version:295};if(old){if(JSON.stringify(old)!==JSON.stringify(snap))throw Error('既存の楽天証券月次履歴と異なる値があります。全件未反映: '+r.month);duplicates++}else{index.set(sourceFile,snap);added++}}return{rows:[...index.values()],added,duplicates,first:rows[0].month,last:rows.at(-1).month};};
+ return {IDECO_KEY:'idecoHistoryV293',prepareIdeco,prepareRakuten};
+}
 function importIdecoHistoryV293(obj){
  if(obj?.format!=='treasury-ideco-history-v1')return false;
- const api=window.householdWealthHistoryV292;
- if(!api?.prepareIdeco)throw Error('iDeCo履歴モジュールが未読込です。更新して再試行してください');
+ const api=wealthImportApiV295();
  const p=api.prepareIdeco(state,obj);
  const message='iDeCo評価額履歴 '+p.first+'〜'+p.last+'\n追加 '+p.added+'件 / 反映済み '+p.duplicates+'件\n家計の残高・支出・投資予定は変更しません。';
  if(!p.added)return {source:'iDeCo評価額履歴',added:0,duplicates:p.duplicates,review:0,skipped:true,message};
@@ -487,8 +500,7 @@ function importIdecoHistoryV293(obj){
 }
 function importRakutenAssetHistoryV295(obj){
  if(obj?.format!=='treasury-rakuten-assets-v1')return false;
- const api=window.householdWealthHistoryV292;
- if(!api?.prepareRakuten)throw Error('楽天証券履歴モジュールが未読込です。更新して再試行してください');
+ const api=wealthImportApiV295();
  const p=api.prepareRakuten(state,obj);
  const message='楽天証券の月次資産履歴 '+p.first+'〜'+p.last+'\n追加 '+p.added+'件 / 反映済み '+p.duplicates+'件\n家計の残高・支出・投資予定は変更しません。';
  if(!p.added)return {source:'楽天証券月次資産履歴',added:0,duplicates:p.duplicates,review:0,skipped:true,message};

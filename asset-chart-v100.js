@@ -73,8 +73,7 @@
       <div id="assetChartLegendV100" class="controls" style="margin:10px 0 4px;flex-wrap:wrap"></div>
       <div id="assetChartPlotV100" style="position:relative;min-height:270px"></div>
       <div id="assetChartCoverageV100" class="tiny" style="margin-top:8px"></div>`;
-    const householdHistory=document.getElementById('householdWealthHistoryV292');
-    if(householdHistory)householdHistory.after(card);else wealth.prepend(card);
+    wealth.prepend(card);
     return card;
   }
 

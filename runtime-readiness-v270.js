@@ -7,7 +7,7 @@
     if(typeof window.getTreasuryState!=='function')return;
     attempted=true;
     const script=document.createElement('script');
-    script.src='./sync-state-sanitizer-v22.js?v=290';
+    script.src='./sync-state-sanitizer-v22.js?v=292';
     script.async=false;
     script.setAttribute('data-runtime-loader-recovery','1');
     document.head.appendChild(script);

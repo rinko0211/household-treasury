@@ -7,10 +7,6 @@ on:
       - 'asset-chart-v100.js'
       - 'asset-snapshot-v85.js'
       - 'wealth-history-v292.js'
-      - 'app.js'
-      - 'index.html'
-      - 'sync-state-sanitizer-v22.js'
-      - 'sw.js'
       - '.github/workflows/v100-asset-chart.yml'
   workflow_dispatch:
 
@@ -19,7 +15,7 @@ permissions:
 
 jobs:
   live-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout

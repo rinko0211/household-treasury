@@ -76,7 +76,7 @@
   injectClassic('./csv-parser-v73.js?v=73', 'data-household-csv-parser-v73');
   injectClassic('./asset-snapshot-v85.js?v=85', 'data-household-asset-snapshot-v85');
   // v100 renders imported assetSnapshots directly on Wealth; no manual monthly snapshot required.
-  injectClassic('./asset-chart-v100.js?v=100', 'data-household-asset-chart-v100');
+  injectClassic('./asset-chart-v100.js?v=300', 'data-household-asset-chart-v100');
   injectClassic('./date-normalizer-v75.js?v=75', 'data-household-date-normalizer-v75');
   injectClassic('./mobile-import-v73.js?v=244', 'data-household-mobile-import-v73');
   injectClassic('./mufg-import-integrity-v65.js?v=65', 'data-household-mufg-import-v65');

@@ -22,3 +22,5 @@ assert.match(fs.readFileSync('index.html','utf8'),/accept="\.csv,\.tsv,\.txt,\.j
  await ctx.importCommonFileV244({name:'test.csv'});assert.equal(imports,1);
  console.log('COMMON_IMPORT_V244_PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+require("./wealth-history-v292.test.cjs");

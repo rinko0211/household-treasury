@@ -123,6 +123,7 @@ function render(){
     return;
   }
   if(active==='wealth'){
+    window.householdWealthHistoryV292?.render(state);
     $('wealthBody').innerHTML=[...state.history].reverse().map(h=>`<tr><td>${h.month}</td><td>${yen(h.bank)}</td><td>${yen((h.investment||0)+(h.ideco||0)+(h.other||0))}</td><td>${yen(h.liabilities||0)}</td><td>${yen((h.bank||0)+(h.investment||0)+(h.ideco||0)+(h.other||0)-(h.liabilities||0))}</td></tr>`).join('');
     return;
   }
@@ -365,6 +366,7 @@ function prepareImportedBackup(obj){
   for(const kind of ['cashTransactions','cashExpenses','purchaseEvents','cardSettlements','investmentEvents','assetSnapshots','imports']){
     out[kind]=mergeEvidenceArray(kind,local[kind],out[kind]);
   }
+  if(window.householdWealthHistoryV292)out.wealthArchiveV292=window.householdWealthHistoryV292.mergeBackup(local.wealthArchiveV292,out.wealthArchiveV292);
   return out;
 }
 window.householdTreasuryEvidenceMergeV104={mergeEvidenceArray,evidenceKey,hasCanonicalLocalEvidence};
@@ -453,10 +455,25 @@ function importPlanningPatchV242(obj){
  window.cloudSyncOnLocalSave?.();
  return {source:'家計更新',added:p.changed.length,duplicates:p.skipped.length,review:0,message};
 }
+function importWealthHistoryV292(obj){
+ if(obj?.format!=='treasury-wealth-history-v1')return false;
+ const api=window.householdWealthHistoryV292;
+ if(!api)throw Error('資産履歴モジュールが未読込です。更新して再試行してください');
+ const p=api.prepare(state,obj);
+ const message='旧Excelの資産履歴 '+p.first+'〜'+p.last+'\n追加 '+p.added+'件 / 反映済み '+p.duplicates+'件\n現在の残高・明細・予算・投資予定を変更しません。';
+ if(!p.added)return {source:'旧資産履歴',added:0,duplicates:p.duplicates,review:0,skipped:true,message};
+ if(!confirm(message+'\n\n保存しますか？'))return {source:'旧資産履歴',added:0,skipped:true,message:'取込をキャンセルしました。'};
+ window.treasuryRecoverySnapshot?.('旧資産履歴取込直前');
+ const next={...state,[api.KEY]:p.rows};
+ if(window.replaceTreasuryState(next)===false)return {source:'旧資産履歴',added:0,skipped:true,message:'変更なし'};
+ window.setTreasurySaveStatus?.('旧資産履歴保存済み');
+ window.cloudSyncOnLocalSave?.();
+ return {source:'旧資産履歴',read:p.added+p.duplicates,added:p.added,duplicates:p.duplicates,review:0,message};
+}
 async function importCommonFileV244(file){
  if(!/\.json$/i.test(importDisplayName(file))&&!/^(application\/json|text\/json)$/i.test(String(file?.type||'')))return importOne(file);
  const obj=parsePlanningJsonV243(await file.text());
- const result=importPlanningPatchV242(obj);
+ const result=importWealthHistoryV292(obj)||importPlanningPatchV242(obj);
  if(!result)throw Error('このJSONは部分更新ファイルではありません。全体バックアップは設定のバックアップ読込を使用してください。');
  return result;
 }
@@ -473,7 +490,7 @@ function importBackupState(obj){
   try{window.repairTreasuryBankBalances?.()}catch{}
 }
 $('importJson').onclick=()=>$('jsonInput').click();
-$('jsonInput').onchange=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const obj=parsePlanningJsonV243(r.result);const patchResult=importPlanningPatchV242(obj);if(patchResult)alert(patchResult.message||'家計更新完了');else if(!importRuleSpec(obj))importBackupState(obj)}catch(err){alert('JSONを読み込めませんでした：'+String(err?.message||err))}finally{input.value=''}};r.onerror=()=>{alert('ファイルを開けません：'+String(r.error?.message||'不明なエラー'));input.value=''};r.readAsText(f)};
+$('jsonInput').onchange=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const obj=parsePlanningJsonV243(r.result);const patchResult=importWealthHistoryV292(obj)||importPlanningPatchV242(obj);if(patchResult)alert(patchResult.message||'家計更新完了');else if(!importRuleSpec(obj))importBackupState(obj)}catch(err){alert('JSONを読み込めませんでした：'+String(err?.message||err))}finally{input.value=''}};r.onerror=()=>{alert('ファイルを開けません：'+String(r.error?.message||'不明なエラー'));input.value=''};r.readAsText(f)};
 
 function ensureHeaderImportShortcut(){
   // Use one header shortcut without changing the sticky Import tab or its router.

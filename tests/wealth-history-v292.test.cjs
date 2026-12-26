@@ -1,0 +1,47 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const h=require('../wealth-history-v292.js');
+const accounts={postal:10,suruga:20,sony:0,installmentSavings:null,fixedDeposit:null,mutualAid:null,rakutenBank:100,rakutenFunds:1000,etf:15,ideco:40,sbi:5};
+const row=(date)=>({date,net:1160,deposits:130,investments:1060,debt:30,ideco:40,reportedDeposits:110,formulaDerived:true,sourceRow:2,accounts});
+const patch={format:h.FORMAT,rows:[row('2020-02-29'),row('2020-01-10')]};
+const state={assets:{bank:500},cashTransactions:[{amount:100}],history:[{month:'2020-02',bank:900,investment:80,ideco:20,liabilities:30}],masters:{accounts:[{balance:100}]},events:[{amount:1}]};
+const original=structuredClone(state),prepared=h.prepare(state,patch);
+assert.deepEqual(state,original);assert.equal(prepared.added,2);assert.equal(prepared.first,'2020-01-10');
+const updated={...state,[h.KEY]:prepared.rows};
+assert.equal(h.prepare(updated,patch).duplicates,2);
+assert.equal(h.prepare(updated,patch).added,0);
+assert.throws(()=>h.prepare(updated,{...patch,rows:[{...row('2020-01-10'),reportedDeposits:120}]}),/全件未反映/);
+assert.throws(()=>h.prepare(state,{...patch,rows:[row('2020-02-30')]}),/不正/);
+assert.throws(()=>h.prepare(state,{...patch,rows:[{...row('2020-02-29'),net:1140}]}),/合計/);
+assert.throws(()=>h.prepare(state,{...patch,rows:[row('2020-02-29'),row('2020-02-29')]}),/重複/);
+assert.throws(()=>h.prepare(state,{...patch,rows:[{...row('2020-02-29'),accounts:{...accounts,postal:11}}]}),/内訳/);
+const blankDebt={...row('2020-03-10'),debt:null,net:1190};
+assert.equal(h.validate({...patch,rows:[blankDebt]})[0].debt,null);
+const m=h.model(updated);assert.equal(m.archive.length,2);assert.equal(m.app.length,1);assert.equal(m.app[0].net,970);
+assert.equal(m.archive.at(-1).net,1160);assert.equal(m.archive.at(-1).reportedDeposits,110);
+assert.equal(h.mergeBackup(prepared.rows,[]).length,2);
+assert.equal(h.mergeBackup(prepared.rows,[{...row('2020-01-10'),reportedDeposits:120}])[0].reportedDeposits,110);
+const app=fs.readFileSync('app.js','utf8'),html=fs.readFileSync('index.html','utf8'),sw=fs.readFileSync('sw.js','utf8');
+assert.ok(app.includes('importWealthHistoryV292(obj)||importPlanningPatchV242(obj)'));
+assert.ok(app.includes('householdWealthHistoryV292?.render(state)'));
+assert.ok(app.includes('mergeBackup(local.wealthArchiveV292,out.wealthArchiveV292)'));
+assert.ok(html.includes('id="householdWealthHistoryV292"'));
+assert.ok(html.indexOf('wealth-history-v292.js?v=292')<html.indexOf('app.js?v=292'));
+assert.ok(sw.includes('"./wealth-history-v292.js?v=292"')&&sw.includes('"./app.js?v=292"'));
+console.log('WEALTH_HISTORY_V292_PASS');
+const vm=require('node:vm');
+const src=app.split('// PLANNING_PATCH_V242_BEGIN')[1].split('// PLANNING_PATCH_V242_END')[0];
+let writes=0,recoveries=0,syncs=0,confirmOk=false;
+const ctx={structuredClone,Date,Number,JSON,Error,state:structuredClone(state),confirm:()=>confirmOk,
+ importDisplayName:f=>f.name,window:{householdWealthHistoryV292:h,treasuryRecoverySnapshot:()=>recoveries++,
+ replaceTreasuryState:n=>{ctx.state=n;writes++;return true},cloudSyncOnLocalSave:()=>syncs++}};
+vm.createContext(ctx);vm.runInContext(src,ctx);
+const file={name:'history.json',text:async()=>JSON.stringify(patch)};
+(async()=>{
+ assert.equal((await ctx.importCommonFileV244(file)).skipped,true);assert.equal(writes,0);assert.equal(recoveries,0);
+ confirmOk=true;
+ assert.equal((await ctx.importCommonFileV244(file)).added,2);assert.equal(writes,1);assert.equal(recoveries,1);assert.equal(syncs,1);
+ assert.equal((await ctx.importCommonFileV244(file)).duplicates,2);assert.equal(writes,1);
+ const after=structuredClone(ctx.state);delete after[h.KEY];assert.deepEqual(after,original);
+ console.log('WEALTH_HISTORY_COMMON_IMPORT_PASS');
+})().catch(e=>{console.error(e);process.exitCode=1});

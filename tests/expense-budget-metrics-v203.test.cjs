@@ -2,7 +2,15 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs');
 const source=fs.readFileSync('expense-budget-metrics-v203.js','utf8');
-function env(){const window={};vm.runInNewContext(source,{window,Number,String,Array,Map,Set,Object,Date,Math,Intl,RegExp});return window.householdExpenseBudgetV203}
+function env(){
+ const window={};
+ const document={readyState:'loading',addEventListener(){}};
+ const context=vm.createContext({window,document});
+ for(const file of ['semantic-model-v47.js','expense-nature-rules-v152.js','expense-unified-v148.js'])
+   vm.runInContext(fs.readFileSync(file,'utf8'),context,{filename:file});
+ vm.runInContext(source,context);
+ return window.householdExpenseBudgetV203;
+}
 const state={masters:{fixedExpenses:[
 {id:'loan',name:'プラドローン',economic_type:'DEBT_PRINCIPAL',amount:48000,cadence:'MONTHLY'},
 {id:'net',name:'Wi-Fi',economic_type:'EXPENSE',amount:4500,cadence:'MONTHLY'},
@@ -10,18 +18,20 @@ const state={masters:{fixedExpenses:[
 {id:'apple',name:'Apple',economic_type:'EXPENSE',amount:1080,cadence:'MONTHLY'},
 {id:'transfer',name:'妻お小遣い',economic_type:'EXPENSE',amount:40000,cadence:'MONTHLY'},
 {id:'ideco',name:'iDeCo',economic_type:'INVESTMENT',amount:12000,cadence:'MONTHLY'},
-{id:'winter',name:'電気（冬）',economic_type:'EXPENSE',amount:15000,
+{id:'winter',name:'電気（第1契約）',economic_type:'EXPENSE',amount:15000,
  cadence:'SEMI_FIXED',activeMonths:[11,12,1,2,3]},
-{id:'summer',name:'電気（夏）',economic_type:'EXPENSE',amount:10000,
+{id:'summer',name:'電気（第2契約）',economic_type:'EXPENSE',amount:10000,
  cadence:'SEMI_FIXED',activeMonths:[5,6,7,8,9,10]},
+{id:'bonus-loan',name:'プラドローン冬ボーナス',economic_type:'DEBT_PRINCIPAL',amount:27000,cadence:'SEMI_FIXED',activeMonths:[11]},
+{id:'donation',name:'ふるさと納税',economic_type:'EXPENSE',category:'TAX',subcategory:'TAX',amount:14000,cadence:'MONTHLY'},
 {id:'annual',name:'車保険',economic_type:'EXPENSE',amount:60000,cadence:'ANNUAL'},
 {id:'special',name:'一時費用',economic_type:'EXPENSE',spending_class:'SPECIAL',amount:5000,cadence:'MONTHLY'}]},
 personalExpenseBudgets:{wife:40000,self:20000}};
-test('fixed monthly master includes actual recurring products despite variable default rule',()=>{
+test('fixed monthly plan uses the same classified master and loan total as the detail',()=>{
  const a=env();const nov=a.planned(state,'2026-11');
- assert.equal(nov.fixed,48000+4500+5060+1080+15000);
+ assert.equal(nov.fixed,48000+4500+15000);
  assert.equal(nov.ideco,12000);
- assert.equal(a.planned(state,'2026-10').fixed,48000+4500+5060+1080+10000);
+ assert.equal(a.planned(state,'2026-10').fixed,48000+4500+10000);
 });
 test('variable budget comes only from actual configured owner budget',()=>{
  const a=env();
@@ -38,7 +48,7 @@ test('wife and self personal budgets add up, not transfer inflows',()=>{
 });
 test('fixed percentage and investment are not consumption budgets',()=>{
  const a=env(),fixed=a.get(state,'2026-11','fixed',93000);
- assert.equal(fixed.budget,73640);
+ assert.equal(fixed.budget,67500);
  assert.equal(fixed.over,true);
  assert.equal(fixed.kind,'月額計画');
  assert.equal(a.get(state,'2026-11','investment',5000),null);
@@ -86,7 +96,7 @@ test('plan and personal use distinct remaining labels and no phantom bar',()=>{
  const a=env();
  let html=a.progress(a.get(state,'2026-11','fixed',100000),'定期費');
  assert.match(html,/月額計画/);
- assert.match(html,/計画との差額 ￥26,360/);
+ assert.match(html,/計画との差額 ￥32,500/);
  html=a.progress(a.get(state,'2026-11','personal',49000),'個人費');
  assert.match(html,/個人費枠 ￥60,000/);
  assert.match(html,/残り ￥11,000/);

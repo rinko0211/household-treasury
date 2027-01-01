@@ -467,8 +467,9 @@ function render(){
  const bars=ratioParts(ordinaryBuckets,chartBaseline);
  const budgetInfo=economic&&!specialView?window.householdFamilyShareV160?.budgetInfo?.():null;
  const variableBudget=budgetInfo?.ready?budgetInfo.amount:null;
- const budgetMetric=(id,spent)=>economic&&!specialView?window.householdExpenseBudgetV203?.get?.(
-    st,month,id,spent,variableBudget):null;
+ const budget=specialView?null:budgetReference(st,month);
+ const budgetMetric=(id,spent)=>normalSummary?window.householdExpenseBudgetV203?.get?.(
+    st,month,id,spent,variableBudget,budget):null;
  const budgetProgressHtml=(bucket)=>{
    const m=budgetMetric(bucket.id,bucket.amount);
    return m?window.householdExpenseBudgetV203?.progress?.(m,bucket.label)||'':'';
@@ -595,7 +596,6 @@ function render(){
      '<div class="hub-muted">削除した手動明細はありません。</div>')+'</details>';
  }
  html+='</details>';
- const budget=budgetReference(st,month);
  html+='<details class="hub-card" id="hubBudgetV151"><summary style="cursor:pointer;font-size:16px;font-weight:750">'+
    '毎月の基本予算（参考）'+yen(budget.total)+'</summary>'+
    '<p class="hub-muted">マスターに登録された計画値です。実際の消費・資金用途へ加算しません。</p>'+

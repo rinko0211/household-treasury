@@ -181,7 +181,7 @@
   // v213: a standalone, editable generic expense CSV import (never a forged card statement).
   injectClassic('./simple-expense-import-v213.js?v=301', 'data-household-simple-expense-v213');
   // v203: independent budget metrics for the expense summary.
-  injectClassic('./expense-budget-metrics-v203.js?v=204','data-household-expense-budget-v203');
+  injectClassic('./expense-budget-metrics-v203.js?v=304','data-household-expense-budget-v203');
   // v205: wife-only reference view, direct toggles, and reversible payment evidence.
   injectClassic('./wife-personal-reference-v205.js?v=205','data-household-wife-reference-v205');
   // v229: show newly imported transactions and reuse exactly the same 支出 editor.

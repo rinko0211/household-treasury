@@ -276,7 +276,7 @@
         throw Error(`「${card.name}」のリボ払いはカード管理の既存経路を使用してください。`);
       const month = months[index] || row.month;
       if (!monthPattern.test(month) || month < row.date.slice(0,7)) throw Error('確認後の請求月が不正です。');
-      const r = {...row, originalMonth:row.month,month,due:month === row.month ? row.due : ''};
+      const r = {...row,cardMasterId:String(card.id),originalMonth:row.month,month,due:month === row.month ? row.due : ''};
       const identity = JSON.stringify([String(card.id),r.issuerIdentity || '', r.line ? 'id' : 'row', r.line || r.fingerprint, r.line ? 0 : r.ordinal]);
       if (tokens.has(identity)) throw Error('同じカードの明細識別子が重複しています。');
       tokens.add(identity);
@@ -435,7 +435,6 @@
     } finally { db.close(); }
   }
 
-  const evidence = st => JSON.stringify([st.purchaseEvents,st.cashExpenses,st.masters,st.cardSettlements,st.cashTransactions]);
   const initial = s => ({source:'カード明細',detectedType:format,read:s.read,added:0,duplicates:s.duplicates,review:s.review});
   const difference = (before,after) => yen(before) + ' → ' + yen(after);
   const billAmount = side => side.confirmed ?? side.pending;
@@ -449,21 +448,54 @@
     catch{return false;}
   }
 
-  async function commit(input, choices, months, reviewed, file) {
-    const original = stateNow();
-    let p = plan(original,input,choices,months);
-    if (!p.changed) return {...initial(p),skipped:true,message:'登録済みです。変更はありません。'};
-    if (!noExternalWrite(reviewed.persisted,original) || evidence(original) !== reviewed.proof)
-      throw Error('確認中に取引または請求が更新されました。ファイルを読み直してください。');
+  const optionValue = c => 'merge:' + c.kind + ':' + c.index;
+  const optionKey = c => JSON.stringify([c.kind,c.id || c.index,c.date,c.amount,c.label,c.payment,c.protectedRow,c.auto]);
+
+  function reviewKey(p) {
+    const lines = p.details.map(x => [x.index,x.r.cardMasterId,x.r.month,x.r.due,x.kind,x.action,x.updated,x.delta,
+      x.target ? optionKey(x.target) : null,(x.options || []).map(optionKey).sort()]);
+    return JSON.stringify([lines,p.billUpdates,p.bills.map(billText)]);
+  }
+
+  function refreshReview(st,input,choices,months,reviewed) {
+    const current = plan(st,input,{},months);
+    const renewed = {...choices};
+    for (const [index,choice] of Object.entries(choices)) {
+      if (!choice.startsWith('merge:')) continue;
+      const old = reviewed.details[index]?.options?.find(c=>optionValue(c)===choice);
+      const matches = old ? (current.details[index]?.options || []).filter(c=>optionKey(c)===optionKey(old)) : [];
+      renewed[index] = matches.length===1 ? optionValue(matches[0]) : 'hold';
+    }
+    return {choices:renewed,result:plan(st,input,renewed,months)};
+  }
+
+  function assertSyncReady(persisted,live) {
+    if (!noExternalWrite(persisted,live))
+      throw Error('別のタブで保存された更新がまだ表示されていません。元のタブで照合を続けてください。この画面の選択は保持しています。');
     if (window.householdShareSyncContext?.()?.blocked)
-      throw Error('同期競合を解消してからカード明細を取り込んでください。');
-    await saveBackup(original);
-    const fresh = stateNow();
-    if (!noExternalWrite(reviewed.persisted,fresh) ||
-        treasurySemanticComparable(original) !== treasurySemanticComparable(fresh) ||
-        window.householdShareSyncContext?.()?.blocked)
-      throw Error('バックアップ保存中に端末または同期のデータが変わりました。ファイルを読み直してください。');
-    p = plan(fresh,input,choices,months);
+      throw Error('同期競合を解消してから保存してください。この画面の選択は保持しています。');
+  }
+
+  async function commit(input, choices, months, reviewed, file) {
+    let p;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const original = stateNow();
+      assertSyncReady(reviewed.persisted,original);
+      const refreshed = refreshReview(original,input,choices,months,reviewed.result);
+      p = refreshed.result;
+      if (!p.changed) return {...initial(p),skipped:true,message:'登録済みです。変更はありません。'};
+      if (reviewKey(p) !== reviewKey(reviewed.result))
+        return {reviewAgain:{state:original,...refreshed}};
+      const persisted = localStorage.getItem(KEY);
+      await saveBackup(original);
+      const fresh = stateNow();
+      assertSyncReady(persisted,fresh);
+      if (treasurySemanticComparable(original) === treasurySemanticComparable(fresh)) {
+        p = plan(fresh,input,refreshed.choices,months);
+        break;
+      }
+      if (attempt === 2) throw Error('同期が続いています。少し待ってから、もう一度保存してください。');
+    }
     p.next.imports ||= [];
     p.next.imports.unshift({at:new Date().toISOString(),file:file.name,type:format,read:p.read,
       added:p.added,updated:p.updated,duplicates:p.duplicates,review:p.review});
@@ -479,92 +511,127 @@
   }
 
   function showReview(input,file,st) {
-    const choices = {}, months = {};
-    const proof = evidence(st), persisted = localStorage.getItem(KEY);
+    let choices = {};
+    const months = {}, groups = new Map();
+    for (const [i,r] of input.rows.entries()) if (r.monthStatus === 'estimated') {
+      const key = JSON.stringify([r.card,r.month]);
+      if (!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(i);
+    }
+    let persisted = localStorage.getItem(KEY);
     const dialog = document.createElement('dialog');
     dialog.id = 'cardStatementReviewV301';
     dialog.className = 'card';
-    dialog.style.cssText = 'width:min(92vw,700px);max-height:85dvh;overflow:auto;overflow-wrap:anywhere;color:inherit;background:#111d29';
-    document.body.append(dialog);
-    let result, busy = false;
-    return new Promise(resolve => {
+    dialog.setAttribute('aria-labelledby','cardStatementReviewHeading');
+    dialog.innerHTML = `<h2 id="cardStatementReviewHeading" tabindex="-1" autofocus>カード明細の確認</h2>
+      <div data-statement-summary></div><div data-statement-months></div>
+      ${groups.size ? '<label class="statement-month-confirm"><input type="checkbox" id="cardStatementMonthConfirmV301"> 推定請求月を確認しました</label>' : ''}
+      <p class="tiny">保留した明細は請求見込に反映します。支出分類は保存後にこの画面で編集できます。</p>
+      <div data-statement-lines></div>
+      <footer class="statement-review-actions">
+        <div role="alert"></div>
+        <div class="controls"><button type="button" class="btn" data-save>保存</button>
+        <button type="button" class="btn secondary" data-cancel>キャンセル</button></div>
+      </footer>`;
+    const save = dialog.querySelector('[data-save]');
+    const cancel = dialog.querySelector('[data-cancel]');
+    const feedback = dialog.querySelector('[role="alert"]');
+    const monthConfirm = dialog.querySelector('#cardStatementMonthConfirmV301');
+    const summaryBox = dialog.querySelector('[data-statement-summary]');
+    const monthBox = dialog.querySelector('[data-statement-months]');
+    const lines = dialog.querySelector('[data-statement-lines]');
+    let result, busy = false, valid = true;
+    function paymentLabel(x) {
+      return `${x.r.card} ／ ${x.r.month} ／ ${classifications[x.kind]} ／ ${x.reason} ／ 消費差額 ${yen(x.delta)}`;
+    }
+    function syncControls() {
+      save.disabled = !valid || busy || Boolean(monthConfirm && !monthConfirm.checked);
+      cancel.disabled = busy;
+      for (const item of dialog.querySelectorAll('select,input')) item.disabled = busy;
+    }
+    function showTotals() {
+      summaryBox.innerHTML = `<p>${result.read}件・${yen(result.fileTotal)} ／ 登録済み ${result.duplicates}件 ／ 照合・更新 ${result.updated}件 ／ 新規 ${result.added}件 ／ 保留 ${result.review}件 ／ チャージ等 ${result.charges}件</p>
+        <p>${economicText(result)}</p><div>${result.bills.map(b=>`<div>${esc(billText(b))}</div>`).join('')}</div>`;
+      for (const node of lines.querySelectorAll('[data-statement-line-status]'))
+        node.textContent = paymentLabel(result.details[Number(node.dataset.statementLineStatus)]);
+      save.textContent = result.changed?'確認した内容を保存':'閉じる';
+      syncControls();
+    }
+    function renderReview() {
+      const top = dialog.scrollTop;
+      monthBox.innerHTML = [...groups.values()].map(ids=>`<label class="statement-month-field">${esc(input.rows[ids[0]].card)} 推定請求月
+        <input aria-label="推定請求月" type="month" data-month="${ids.join(',')}" value="${esc(months[ids[0]] || result.details[ids[0]].r.month)}"></label>`).join('');
+      lines.innerHTML = result.details.map(x => {
+        const selected = v => (choices[x.index] || x.action) === v ? ' selected' : '';
+        const options = (x.options || []).filter(c=>!c.protectedRow).map(c => {
+          const v = optionValue(c);
+          return `<option value="${esc(v)}"${selected(v)}>統合 ${esc(c.date)} ${esc(c.label)} ${yen(c.amount)} ${esc(c.payment)}</option>`;
+        });
+        const action = x.kind !== 'duplicate' ? `<label class="statement-choice">照合方法 <select data-choice="${x.index}">
+          ${['A','B'].includes(x.kind) ? `<option value=""${!choices[x.index]?' selected':''}>自動照合</option>` : ''}
+          <option value="hold"${selected('hold')}>保留</option>
+          ${options.join('')}<option value="separate"${selected('separate')}>${x.kind === 'F' ? 'チャージ等を消費の代わりに計上' : '別取引として登録'}</option>
+          ${x.kind === 'F' ? `<option value="transfer"${selected('transfer')}>資金移動・消費に含めない</option>` : ''}</select></label>` : '';
+        const comparison = (x.options || []).map(c => `<div class="tiny">既存　${esc(c.date)} ${esc(c.label)} ${yen(c.amount)} ${esc(c.payment)}${c.protectedRow?'（カード原本登録済み）':''}</div>`).join('');
+        return `<div class="note statement-review-line"><b>${esc(x.r.date)} ${esc(x.r.merchant)} ${yen(x.r.amount)}</b>
+          <div class="tiny" data-statement-line-status="${x.index}"></div>${comparison}${action}</div>`;
+      }).join('');
+      showTotals();
+      dialog.scrollTop = top;
+    }
+    return new Promise((resolve,reject) => {
       const close = r => {dialog.remove();resolve(r);};
-      const cancel = () => close({...initial(result),skipped:true,cancelled:true,message:'保存をキャンセルしました。'});
-      function redraw(focus) {
-        const error = dialog.querySelector('[role="alert"]');
-        try { result = plan(st,input,choices,months); }
-        catch(e) {
-          if (!error) throw e;
-          error.textContent = e.message;
-          dialog.querySelector('[data-save]').disabled = true;
-          return;
+      const dismiss = () => close({...initial(result),skipped:true,cancelled:true,message:'保存をキャンセルしました。'});
+      cancel.onclick = dismiss;
+      dialog.oncancel = e => {e.preventDefault();if (!busy) dismiss();};
+      dialog.onchange = e => {
+        const control = e.target;
+        if (control === monthConfirm) {syncControls();return;}
+        if (control.dataset.choice !== undefined) choices[control.dataset.choice] = control.value;
+        else if (control.dataset.month) {
+          for (const id of control.dataset.month.split(',')) months[id] = control.value;
+          monthConfirm.checked = false;
+        } else return;
+        try {
+          result = plan(st,input,choices,months);
+          valid = true;
+          feedback.textContent = '';
+          showTotals();
+        } catch(e) {
+          valid = false;
+          feedback.textContent = e.message;
+          syncControls();
         }
-        const groups = new Map();
-        for (const [i,r] of input.rows.entries()) if (r.monthStatus === 'estimated') {
-          const key = JSON.stringify([r.card,r.month]);
-          if (!groups.has(key)) groups.set(key,[]);
-          groups.get(key).push(i);
+      };
+      save.onclick = async () => {
+        if (busy || !valid) return;
+        busy = true;
+        syncControls();
+        try {
+          const outcome = await commit(input,choices,months,{result,persisted},file);
+          if (!outcome.reviewAgain) {close(outcome);return;}
+          const renewed = outcome.reviewAgain;
+          st = renewed.state;
+          choices = renewed.choices;
+          if (monthConfirm && [...groups.values()].some(ids=>ids.some(i=>result.details[i].r.month!==renewed.result.details[i].r.month)))
+            monthConfirm.checked = false;
+          result = renewed.result;
+          persisted = localStorage.getItem(KEY);
+          renderReview();
+          feedback.textContent = '照合候補または請求額が更新されました。差分を確認して、もう一度保存してください。';
+        } catch(e) {
+          feedback.textContent = e.message;
+        } finally {
+          busy = false;
+          syncControls();
         }
-        const approved = dialog.querySelector('#cardStatementMonthConfirmV301')?.checked;
-        const rows = result.details.map(x => {
-          const key = esc(x.index);
-          const selected = v => (choices[x.index] || x.action) === v ? ' selected' : '';
-          const options = (x.options || []).filter(c=>!c.protectedRow).map(c => {
-            const v = `merge:${c.kind}:${c.index}`;
-            return `<option value="${esc(v)}"${selected(v)}>統合 ${esc(c.date)} ${esc(c.label)} ${yen(c.amount)} ${esc(c.payment)}</option>`;
-          });
-          const edit = x.kind !== 'duplicate';
-          const action = edit ? `<label class="tiny">照合方法 <select style="max-width:100%" data-choice="${key}">
-            ${['A','B'].includes(x.kind) ? `<option value=""${!choices[x.index]?' selected':''}>自動照合</option>` : ''}
-            <option value="hold"${(!choices[x.index] && x.action === 'hold') || choices[x.index] === 'hold'?' selected':''}>保留</option>
-            ${options.join('')}<option value="separate"${selected('separate')}>${x.kind === 'F' ? 'チャージ等を消費の代わりに計上' : '別取引として登録'}</option>
-            ${x.kind === 'F' ? `<option value="transfer"${selected('transfer')}>資金移動・消費に含めない</option>` : ''}</select></label>` : '';
-          const comparison = (x.options || []).map(c => `<div class="tiny">既存　${esc(c.date)} ${esc(c.label)} ${yen(c.amount)} ${esc(c.payment)}${c.protectedRow?'（カード原本登録済み）':''}</div>`).join('');
-          return `<div class="note" style="margin:6px 0"><b>${esc(x.r.date)} ${esc(x.r.merchant)} ${yen(x.r.amount)}</b>
-            <div class="tiny">${esc(x.r.card)} ／ ${esc(x.r.month)} ／ ${classifications[x.kind]} ／ ${x.reason} ／ 消費差額 ${yen(x.delta)}</div>
-            ${comparison}${action}</div>`;
-        }).join('');
-        dialog.innerHTML = `<h2>カード明細の登録前確認</h2>
-          <p>${result.read}件・${yen(result.fileTotal)} ／ 登録済み ${result.duplicates}件 ／ 照合・更新 ${result.updated}件 ／ 新規 ${result.added}件 ／ 保留 ${result.review}件 ／ チャージ等 ${result.charges}件</p>
-          <p>${economicText(result)}</p><div>${result.bills.map(b=>`<div>${esc(billText(b))}</div>`).join('')}</div>
-          ${[...groups.values()].map(ids=>`<label class="row">${esc(input.rows[ids[0]].card)} 推定請求月
-            <input aria-label="推定請求月" type="month" data-month="${ids.join(',')}" value="${esc(months[ids[0]] || result.details[ids[0]].r.month)}"></label>`).join('')}
-          ${groups.size ? `<p><label><input type="checkbox" id="cardStatementMonthConfirmV301"${approved?' checked':''}> 推定請求月を確認しました</label></p>` : ''}
-          <p class="tiny">保留は請求に含め、既存の支出分類を保持します。電子マネーの利用を別に記録した場合は「資金移動」を選択できます。保存後、この画面で支出分類を編集できます。</p>
-          <div style="max-height:40dvh;overflow:auto">${rows}</div>
-          <p role="alert"></p><div class="controls"><button type="button" class="btn" data-save>${result.changed?'確認した内容を保存':'閉じる'}</button>
-          <button type="button" class="btn secondary" data-cancel>キャンセル</button></div>`;
-        const save = dialog.querySelector('[data-save]');
-        const monthConfirm = dialog.querySelector('#cardStatementMonthConfirmV301');
-        save.disabled = Boolean(monthConfirm && !monthConfirm.checked);
-        if (monthConfirm) monthConfirm.onchange = () => {save.disabled = !monthConfirm.checked;};
-        for (const select of dialog.querySelectorAll('[data-choice]')) select.onchange = () => {
-          choices[select.dataset.choice] = select.value;
-          redraw('[data-choice="' + select.dataset.choice + '"]');
-        };
-        for (const inputMonth of dialog.querySelectorAll('[data-month]')) inputMonth.onchange = () => {
-          for (const id of inputMonth.dataset.month.split(',')) months[id] = inputMonth.value;
-          if (monthConfirm) monthConfirm.checked = false;
-          redraw('[data-month="' + inputMonth.dataset.month + '"]');
-        };
-        dialog.querySelector('[data-cancel]').onclick = cancel;
-        save.onclick = async () => {
-          if (busy) return;
-          busy = true;
-          const controls = [...dialog.querySelectorAll('button,select,input')];
-          for (const item of controls) item.disabled = true;
-          try {close(await commit(input,choices,months,{proof,persisted},file));}
-          catch(e) {
-            dialog.querySelector('[role="alert"]').textContent = e.message;
-            for (const item of controls) item.disabled = false;
-            busy = false;
-          }
-        };
-        if (focus) dialog.querySelector(focus)?.focus();
-      }
-      dialog.oncancel = e => {e.preventDefault();if (!busy) cancel();};
-      try {redraw();dialog.showModal();}
-      catch(e) {dialog.remove();resolve(Promise.reject(e));}
+      };
+      try {
+        result = plan(st,input,choices,months);
+        document.body.append(dialog);
+        renderReview();
+        dialog.showModal();
+      } catch(e) {dialog.remove();reject(e);}
     });
   }
 

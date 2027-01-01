@@ -34,7 +34,7 @@ function referenceFor(st,viewMonth,seasonal){
    const mode=String(x.cadence||'MONTHLY').toUpperCase();
    const isSeasonal=mode==='ANNUAL'||/ボーナス|賞与|SUMMER|WINTER|夏|冬/.test(name);
    if(isSeasonal!==seasonal)continue;
-   if(/洗濯機|電動自転車|タイヤ購入|引越|冷蔵庫/.test(name))continue;
+   if(/洗濯機|電動自転車|タイヤ購入|引越|冷蔵庫|ふるさと納税|FURUSATO/i.test(name.normalize('NFKC')))continue;
    if(mode==='SEMI_FIXED'&&!(x.activeMonths||x.months||[]).map(v=>String(v).padStart(2,'0')).includes(mm))continue;
    // A bonus repayment with a legacy MONTHLY cadence must not repeat monthly.
    // Show it only if the master explicitly identifies the payment month.

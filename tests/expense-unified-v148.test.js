@@ -128,6 +128,12 @@ ok(!cash.some(x=>x.id==='debt'),'No separate debt bucket: loan is nested inside 
  eq(app.categoryGroups(cash.find(x=>x.id==='fixed'))[0].label,'ローン・借入返済（消費外）','Loan is visible as a middle category of combined fixed row');
 eq(cash.find(x=>x.id==='ideco').amount,12000,'iDeCo separate from consumption');
 ok(!cash.some(x=>x.id==='cardUnallocated'||x.id==='review'),'No card-debit or review cost buckets');
+const donation={id:'annual-donation',name:'ふるさと納税',cadence:'ANNUAL',dueMonth:10,
+ economic_type:'EXPENSE',spending_class:'SPECIAL',expense_scope:'SPECIAL',category:'TAX',subcategory:'TAX',amount:1500};
+const withDonation={...state,masters:{...state.masters,fixedExpenses:[...state.masters.fixedExpenses,donation]}};
+const donationRef=app.seasonalReference(withDonation,'2026-10');
+ok(!donationRef.items.some(x=>x.name===donation.name),'Furusato donation excluded from seasonal fixed master reference');
+eq(withDonation.masters.fixedExpenses.at(-1),donation,'Annual donation forecast master stays intact');
 const fixedReference=app.fixedReference(state,'2026-10');
 eq(fixedReference.total,85000,'Only real recurring fixed masters counted as reference');
 const budget=app.budgetReference(state,'2026-10');

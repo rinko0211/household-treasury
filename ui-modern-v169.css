@@ -404,3 +404,41 @@ details>summary,
 @media (min-width: 821px) {
   #cardForecastStableV70 { display: none; }
 }
+
+#cardStatementReviewV301 {
+  box-sizing: border-box;
+  width: min(700px, calc(100% - 24px));
+  max-width: calc(100% - 24px);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 12px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--text, #e1edf4);
+  background: #111d29;
+}
+#cardStatementReviewV301 h2 { margin: 0 0 8px; font-size: 1.15rem; }
+#cardStatementReviewV301 p { margin: 6px 0; }
+#cardStatementReviewV301 .statement-month-field,
+#cardStatementReviewV301 .statement-choice { display: grid; gap: 4px; margin-top: 8px; }
+#cardStatementReviewV301 .statement-month-confirm { display: block; margin: 8px 0; }
+#cardStatementReviewV301 select,
+#cardStatementReviewV301 input[type="month"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+#cardStatementReviewV301 input[type="month"]::-webkit-date-and-time-value { text-align: left; }
+#cardStatementReviewV301 .statement-review-line { min-width: 0; margin: 8px 0; }
+#cardStatementReviewV301 .statement-review-actions {
+  position: sticky;
+  bottom: -12px;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  background: #111d29;
+}
+#cardStatementReviewV301 .statement-review-actions .controls { flex-wrap: wrap; }
+#cardStatementReviewV301 .statement-review-actions button { min-height: 44px; }

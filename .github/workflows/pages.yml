@@ -161,7 +161,7 @@ jobs:
           assert.ok(html.includes(sourceAsset('manual-expense-delete-v192.js',html)));
           assert.ok(html.includes(personalAsset));
           assert.ok(html.includes(expenseAsset));
-          assert.ok(html.indexOf('expense-nature-rules-v152.js?v=159') < html.indexOf(usageAsset.slice(2)));
+          assert.ok(html.indexOf(sourceAsset('expense-nature-rules-v152.js',html)) < html.indexOf(usageAsset.slice(2)));
           assert.ok(html.indexOf(usageAsset.slice(2)) < html.indexOf(expenseAsset));
           const cssAsset=(html.match(/expense-unified-v148\.css\?v=\d+/)||[])[0];
           assert.ok(cssAsset,'The unified expense stylesheet needs a versioned link');
@@ -256,7 +256,7 @@ jobs:
           assert.ok(correction.includes('treasuryRecoverySnapshot')&&correction.includes('replaceTreasuryState'));
           for(const path of [
             loaderAsset.slice(2),
-            'expense-nature-rules-v152.js?v=159',
+            sourceAsset('expense-nature-rules-v152.js',html).slice(2),
             usageAsset.slice(2),
             personalAsset.slice(2),
             'manual-expense-delete-v192.js?v=192',

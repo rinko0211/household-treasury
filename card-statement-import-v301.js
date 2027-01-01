@@ -442,19 +442,28 @@
   const billText = ({before,after}) => `${after.card} ${after.month}　明細 ${difference(before.usage,after.usage)} ／ 請求 ${difference(billAmount(before),billAmount(after))}（${after.confirmed === null ? '見込' : '確定'}）`;
   const economicText = s => `消費支出 ${difference(s.before,s.after)}（差額 ${yen(s.after-s.before)}）`;
 
+  function noExternalWrite(persisted,live) {
+    const saved=localStorage.getItem(KEY);
+    if(saved===persisted)return true;
+    try{return treasurySemanticComparable(JSON.parse(saved))===treasurySemanticComparable(live);}
+    catch{return false;}
+  }
+
   async function commit(input, choices, months, reviewed, file) {
-    if (localStorage.getItem(KEY) !== reviewed.persisted || evidence(stateNow()) !== reviewed.proof)
-      throw Error('確認中に取引または請求が更新されました。ファイルを読み直してください。');
     const original = stateNow();
-    const p = plan(original,input,choices,months);
+    let p = plan(original,input,choices,months);
     if (!p.changed) return {...initial(p),skipped:true,message:'登録済みです。変更はありません。'};
+    if (!noExternalWrite(reviewed.persisted,original) || evidence(original) !== reviewed.proof)
+      throw Error('確認中に取引または請求が更新されました。ファイルを読み直してください。');
     if (window.householdShareSyncContext?.()?.blocked)
       throw Error('同期競合を解消してからカード明細を取り込んでください。');
     await saveBackup(original);
     const fresh = stateNow();
-    if (localStorage.getItem(KEY) !== reviewed.persisted || JSON.stringify(original) !== JSON.stringify(fresh) ||
+    if (!noExternalWrite(reviewed.persisted,fresh) ||
+        treasurySemanticComparable(original) !== treasurySemanticComparable(fresh) ||
         window.householdShareSyncContext?.()?.blocked)
       throw Error('バックアップ保存中に端末または同期のデータが変わりました。ファイルを読み直してください。');
+    p = plan(fresh,input,choices,months);
     p.next.imports ||= [];
     p.next.imports.unshift({at:new Date().toISOString(),file:file.name,type:format,read:p.read,
       added:p.added,updated:p.updated,duplicates:p.duplicates,review:p.review});

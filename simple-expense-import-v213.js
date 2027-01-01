@@ -2,8 +2,8 @@
 (()=>{
 'use strict';
 if(window.householdSimpleExpenseImportV213)return;
-const CATEGORIES=['UTILITIES','COMMUNICATION','FOOD','DAILY_GOODS','CHILD','MEDICAL','CAR','TRANSPORT','ENTERTAINMENT','INSURANCE','SUBSCRIPTION','PERSONAL','OTHER'];
-const CATS={'公共料金':'UTILITIES','ガス':'UTILITIES','電気':'UTILITIES','水道':'UTILITIES','通信':'COMMUNICATION','食費':'FOOD','食品':'FOOD','日用品':'DAILY_GOODS','子ども':'CHILD','子ども用品':'CHILD','医療':'MEDICAL','車':'CAR','交通':'TRANSPORT','娯楽':'ENTERTAINMENT','保険':'INSURANCE','サブスク':'SUBSCRIPTION','個人費':'PERSONAL','その他':'OTHER'};
+const CATEGORIES=['UTILITIES','COMMUNICATION','FOOD','DAILY_GOODS','CHILD','MEDICAL','CAR','TRANSPORT','ENTERTAINMENT','POSTAGE','INSURANCE','SUBSCRIPTION','PERSONAL','OTHER'];
+const CATS={'公共料金':'UTILITIES','ガス':'UTILITIES','電気':'UTILITIES','水道':'UTILITIES','通信':'COMMUNICATION','郵送費':'POSTAGE','送料':'POSTAGE','食費':'FOOD','食品':'FOOD','日用品':'DAILY_GOODS','子ども':'CHILD','子ども用品':'CHILD','医療':'MEDICAL','車':'CAR','交通':'TRANSPORT','娯楽':'ENTERTAINMENT','保険':'INSURANCE','サブスク':'SUBSCRIPTION','個人費':'PERSONAL','その他':'OTHER'};
 const LABELS={UTILITIES:'公共料金',COMMUNICATION:'通信',FOOD:'食費',DAILY_GOODS:'日用品',CHILD:'子ども',MEDICAL:'医療',CAR:'車',TRANSPORT:'交通',ENTERTAINMENT:'娯楽',INSURANCE:'保険',SUBSCRIPTION:'サブスク',PERSONAL:'個人費',OTHER:'その他'};
 const NATURES={FIXED:'固定費',VARIABLE:'変動費',PERSONAL:'個人費',SPECIAL:'特別費'};
 const n=x=>String(x??'').normalize('NFKC').trim();

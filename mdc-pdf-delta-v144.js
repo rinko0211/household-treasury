@@ -36,7 +36,11 @@
   function crossCandidates(st,r){
     const arr=[],last=tail(r.identity);
     for(const [i,x] of (st.purchaseEvents||[]).entries()){
-      if(pdfSource(x)||otherCard(x)||!included(x)||x.purchase_date!==r.date||
+      const common=x.cardStatementV301;
+      if(common?.issuerIdentity&&common.issuerIdentity!==r.identity)continue;
+      const eligible=included(x)||common&&x.reconciliation_status!=='ABSORBED_DUPLICATE'&&
+        x.reconciliation_status!=='RECLASSIFIED_CASH_PAYMENT'&&!x.is_refinanced;
+      if(pdfSource(x)||otherCard(x)||!eligible||x.purchase_date!==r.date||
         Math.abs(Number(x.original_amount)||0)!==r.amount||
         (last&&x.card_last4&&String(x.card_last4)!==last))continue;
       const card=norm(x.card||'');
@@ -60,6 +64,19 @@
     const x=Date.parse(String(a)+'T00:00:00Z'),y=Date.parse(String(b)+'T00:00:00Z');
     return Number.isFinite(x)&&Number.isFinite(y)?Math.abs(x-y)/86400000:Infinity;
   };
+  function legacyRows(st){
+    const rows=[];
+    for(const [index,row] of (st.cashExpenses||[]).entries()){
+      rows.push({kind:'cash',index,row,date:row.date,label:row.description||row.name||row.description_raw,
+        payment:row.payment_method,amount:Math.abs(Number(row.purchase_total??row.original_amount??row.amount)||0)});
+    }
+    for(const [index,row] of (st.purchaseEvents||[]).entries()){
+      rows.push({kind:'purchase',index,row,date:row.purchase_date,
+        label:row.merchant_raw||row.merchant_normalized||row.source_receipt_description,
+        payment:row.card||row.payment_method,amount:Math.abs(Number(row.purchase_total??row.original_amount??row.amount)||0)});
+    }
+    return rows;
+  }
   function nearLegacyCandidates(st,r){
     const found=[],wanted=norm(r.merchant),pdfLast4=tail(r.identity);
     const offer=(kind,i,x,date,amount,label,payment)=>{
@@ -83,20 +100,15 @@
         label:String(label||'旧登録'),payment:String(payment||'未確認'),amount,date,
         days:gap,difference:r.amount-amount,nameSimilar,provisional});
     };
-    for(const [i,x] of (st.cashExpenses||[]).entries()){
-      if(!included(x))continue;
-      offer('cash',i,x,x.date,Math.abs(Number(x.purchase_total??x.original_amount??x.amount)||0),
-        x.description||x.name||x.description_raw,x.payment_method);
-    }
-    for(const [i,x] of (st.purchaseEvents||[]).entries()){
-      if(!included(x)||pdfSource(x)||otherCard(x))continue;
-      const card=norm(x.card||'');
-      if(card&&!/JAL|MUFG|DC|CARD|カード|未特定|QUICPAY/.test(card)&&
-        !x.receipt_reconciliation_pending&&!x.manual_reconciliation_pending)continue;
-      offer('purchase',i,x,x.purchase_date,
-        Math.abs(Number(x.purchase_total??x.original_amount??x.amount)||0),
-        x.merchant_raw||x.merchant_normalized||x.source_receipt_description,
-        x.card||x.payment_method);
+    for(const {kind,index,row,date,label,payment,amount} of legacyRows(st)){
+      if(!included(row))continue;
+      if(kind==='purchase'){
+        if(pdfSource(row)||otherCard(row))continue;
+        const card=norm(row.card||'');
+        if(card&&!/JAL|MUFG|DC|CARD|カード|未特定|QUICPAY/.test(card)&&
+          !row.receipt_reconciliation_pending&&!row.manual_reconciliation_pending)continue;
+      }
+      offer(kind,index,row,date,amount,label,payment);
     }
     return found.sort((a,b)=>Number(b.nameSimilar)-Number(a.nameSimilar)||
       Number(b.provisional)-Number(a.provisional)||a.days-b.days||
@@ -439,12 +451,16 @@
         source:row.card,date:row.purchase_date,merchant:row.merchant_raw,confidence:row.confidence
       });
     }
+    const editableRecords=[
+      ...result.updates.map(u=>({row:st.purchaseEvents[u.index],index:u.index})),
+      ...result.additions.map((row,i)=>({row,index:st.purchaseEvents.length-result.additions.length+i}))
+    ].map(({row,index})=>({kind:'purchase',id:String(row.purchase_id||'purchase:'+index),allowExcluded:true}));
     return {source:'MDC/JAL PDF',detectedType:'mdc_pdf',read:result.read,added:result.added,
       duplicates:result.duplicates,upgraded:result.upgraded,receiptAbsorbed:result.receiptAbsorbed,
       migratedCash:result.migratedCash,manualReplaced:result.manualReplaced,netAdjustment:result.netAdjustment,
       skipped:result.skipped.length,review:result.additions.filter(x=>x.confidence<.7).length,
       latest:entries.map(x=>x.date).sort().at(-1)||'',billing_month:result.billing_month,
-      importedMonths:result.importedMonths,issues:result.issues,incrementalDedup:true};
+      importedMonths:result.importedMonths,issues:result.issues,incrementalDedup:true,editableRecords};
   }
   // This final wrapper supersedes the V139 PDF parser, but delegates d-card and
   // generic MUFG/JAL CSV to their existing handlers without modifying behavior.
@@ -498,6 +514,6 @@
   }
 
   // Post-import PDF warnings share the common duplicate-review popup.
-  window.householdMdcPdfDeltaV144={signature,parse,plan,dryRun,previewPdf,setImportApprovals,
+  window.householdMdcPdfDeltaV144={signature,parse,plan,dryRun,previewPdf,setImportApprovals,legacyRows,
     duplicatesAudit,crossCardWarnings};
 })();

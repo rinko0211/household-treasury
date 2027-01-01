@@ -88,6 +88,7 @@ jobs:
           node tests/unified-repair-v161.test.js
           node tests/mdc-cross-source-v166.test.cjs
           node tests/mdc-pdf-csv-preflight-v188.test.cjs
+          node --test tests/card-statement-import-v301.test.cjs
           node tests/mdc-pdf-bulk-review-v189.test.cjs
           node tests/mdc-pdf-post-import-v190.test.cjs
           node tests/manual-expense-delete-v192.test.cjs

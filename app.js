@@ -61,7 +61,10 @@ function generated(days=90){
     if(!s.due_date)continue;
     const amount=-Math.abs(Number(s.amount)||0);
     if(!amount)continue;
-    const duplicate=out.some(e=>e.date===s.due_date&&Number(e.amount)===amount);
+    const statementCard=s.card_statement_v301&&(state.masters?.cards||[]).find(c=>String(c.id)===String(s.card_master_id));
+    if(statementCard&&window.householdCardStatementV301?.bankMatch(state,statementCard,s.due_date))continue;
+    const duplicate=out.some(e=>e.date===s.due_date&&Number(e.amount)===amount&&
+      (!statementCard||String(e.card||'')===String(s.card)));
     if(!duplicate)out.push({id:`settlement:${s.settlement_id}`,date:s.due_date,name:`${s.card}カード支払`,amount,type:'CARD_SETTLEMENT',ordinary_or_special:'DEBT',generated:true,source:'card_settlement'});
   }
   return out.filter(e=>e.date>=iso(from)&&e.date<=iso(to)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.name).localeCompare(String(b.name)));
@@ -210,7 +213,7 @@ function parseBankMain(src,file){
 }
 function parseYucho(src,file){
   const rows=parseCsv(src.text),hi=findHeader(rows,['取引日','入出金明細ＩＤ']);if(hi<0)throw new Error('ゆうちょ明細ヘッダーを認識できません。');const h=rows[hi],items=[];for(const r of rows.slice(hi+1)){const o=rowObj(h,r),inAmt=number(o['受入金額（円）'])||0,outAmt=number(o['払出金額（円）'])||0;if(!o['取引日'])continue;const amount=inAmt-outAmt,desc=[o['詳細１'],o['詳細２']].filter(Boolean).join(' '),bal=number(o['現在（貸付）高']);const c=classifyBank(desc,amount);items.push({id:crypto.randomUUID(),source:'Yucho',source_file:file.name,account:'yucho',date:parseDate(o['取引日']),amount,balance_after:bal,description_raw:desc,cashflow_type:c.category,category:c.category,subcategory:c.subcategory||'',is_transfer:c.is_transfer,confidence:c.confidence,ordinary_or_special:c.ordinary_or_special})}const res=upsertCash(items);return{...res,review:items.filter(x=>x.confidence<.7).length,source:'ゆうちょ',latest:items.at(-1)?.date||''}}
-function parseRakutenCard(src,file){
+function readRakutenCard(src,file){
   const rows=parseCsv(src.text),hi=findHeader(rows,['利用日','利用店名・商品名']);if(hi<0)throw new Error('楽天カードヘッダーを認識できません。');
   const h=rows[hi],items=[],fileMatch=file.name.match(/enavi(\d{4})(\d{2})/i),billingMonth=fileMatch?`${fileMatch[1]}-${fileMatch[2]}`:'';
   const payHeader=h.find(x=>/^\d{1,2}月支払金額$/.test(String(x).trim()));let settlementTotal=0;
@@ -218,13 +221,18 @@ function parseRakutenCard(src,file){
     const o=rowObj(h,r);if(!o['利用日'])continue;const merchant=o['利用店名・商品名']||'',amount=number(o['利用金額']);if(amount===null)continue;
     const payment=o['支払方法']||'',refi=/ﾍﾝｻｲﾍﾝｺｳ|返済方法変更ＷＥＢ|分割変更/i.test(merchant+' '+payment),c=classifyMerchant(merchant),inst=(payment.match(/(\d+)回/)||[])[1];
     if(payHeader){const pv=number(o[payHeader]);if(pv!==null)settlementTotal+=pv}
-    items.push({purchase_id:hash32(['Rakuten',o['利用日'],normalizeText(merchant),amount].join('|')),card:'Rakuten',source_file:file.name,purchase_date:parseDate(o['利用日']),merchant_raw:merchant,merchant_normalized:normalizeText(merchant),original_amount:Math.abs(amount),category:c.category,ordinary_or_special:c.ordinary_or_special,payment_method:payment,installment_count:inst?+inst:null,installment_number:null,is_refinanced:refi,billing_month:billingMonth||ym(parseDate(o['利用日'])),confidence:c.confidence,note:refi?'返済方法変更行。新規購入として集計しない。':''})
+    items.push({purchase_id:hash32(['Rakuten',o['利用日'],normalizeText(merchant),amount].join('|')),card:'Rakuten',source_file:file.name,purchase_date:parseDate(o['利用日']),merchant_raw:merchant,merchant_normalized:normalizeText(merchant),original_amount:Math.abs(amount),rakuten_credit:amount<0,category:c.category,ordinary_or_special:c.ordinary_or_special,payment_method:payment,installment_count:inst?+inst:null,installment_number:null,is_refinanced:refi,billing_month:billingMonth||ym(parseDate(o['利用日'])),confidence:c.confidence,note:refi?'返済方法変更行。新規購入として集計しない。':''})
   }
+  return {items,billingMonth,payHeader,settlementTotal};
+}
+function parseRakutenCard(src,file){
+  const {items,billingMonth,payHeader,settlementTotal}=readRakutenCard(src,file);
   let added=0,duplicates=0,review=0;const withinFile={};
   for(const x of items.filter(x=>!x.is_refinanced)){
     const base=purchaseBaseKey(x),sameExisting=state.purchaseEvents.filter(p=>purchaseBaseKey(p)===base),isInstallment=/分割|リボ|回/.test(x.payment_method||'');
     if(isInstallment&&sameExisting.length){duplicates++;continue}
     const idx=(withinFile[base]||0)+1;withinFile[base]=idx;
+    if(window.householdCardStatementV301?.hasRakutenLine(state,x,idx)){duplicates++;continue}
     const exact=sameExisting.find(p=>p.source_file===x.source_file&&Number(p.occurrence_index||1)===idx);if(exact){duplicates++;continue}
     x.occurrence_index=idx;state.purchaseEvents.push(x);if(x.confidence<.7){addReview({source:x.card,date:x.purchase_date,merchant:x.merchant_raw,confidence:x.confidence});review++}added++;
   }
@@ -304,7 +312,7 @@ function importRuleSpec(obj){
   save();render();return true;
 }
 
-$('drop').onclick=()=>$('csvInput').click();$('csvInput').onchange=e=>readCsv(e.target.files);$('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();readCsv(e.dataTransfer.files)};
+$('drop').onclick=()=>$('csvInput').click();$('csvInput').onchange=e=>{const files=[...e.target.files];e.target.value='';readCsv(files)};$('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();readCsv(e.dataTransfer.files)};
 $('exportJson').onclick=()=>{const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='household-treasury-backup.json';a.click();URL.revokeObjectURL(a.href)};
 function legacySeedHistory(obj){
   return Array.isArray(obj?.wealth)?obj.wealth.map(r=>({month:r[0],bank:+r[1]||0,investment:+r[2]||0,ideco:0,liabilities:+r[3]||0,other:(+r[4]||0)-(+r[1]||0)-(+r[2]||0)+(+r[3]||0)})):[];
@@ -328,6 +336,7 @@ function evidenceKey(kind,x){
     if(String(x.id||'').trim())return 'cash-expense-id:'+String(x.id).trim();
     return [x.date||'',normalizeText(x.description||x.description_raw||''),Number(x.amount)||0,x.category||'',x.spending_class||x.expense_scope||''].join('|');
   }
+  if(kind==='purchaseEvents'&&x.purchase_id&&x.cardStatementV301)return 'purchase-id:'+String(x.purchase_id);
   if(kind==='purchaseEvents')return [x.card||'',x.purchase_date||'',normalizeText(x.merchant_raw||''),Number(x.original_amount)||0,Number(x.occurrence_index)||1,x.billing_month||'',Number(x.installment_number)||0].join('|');
   if(kind==='cardSettlements')return String(x.settlement_id||x.id||[x.card||'',x.due_date||'',Number(x.amount)||0].join('|'));
   if(kind==='investmentEvents')return [x.date||'',x.asset_type||'',x.security_name||'',x.side||'',Number(x.amount)||0,Number(x.quantity)||0,x.account_type||''].join('|');
@@ -339,12 +348,19 @@ function mergeEvidenceArray(kind,localRows,incomingRows){
   const map=new Map();
   const local=Array.isArray(localRows)?localRows:[];
   const incoming=Array.isArray(incomingRows)?incomingRows:[];
+  const reconciledIds=kind==='purchaseEvents'?new Set([...local,...incoming]
+    .filter(x=>x?.cardStatementV301&&x.purchase_id).map(x=>String(x.purchase_id))):new Set();
+  const keyOf=row=>row?.purchase_id&&reconciledIds.has(String(row.purchase_id))?
+    'purchase-id:'+String(row.purchase_id):evidenceKey(kind,row);
   for(const row of local){
-    const key=evidenceKey(kind,row),old=map.get(key);
+    const key=keyOf(row),old=map.get(key);
     if(!old||mergeRecordScore(row)>mergeRecordScore(old))map.set(key,structuredClone(row));
   }
   for(const row of incoming){
-    const key=evidenceKey(kind,row),old=map.get(key);
+    const key=keyOf(row),old=map.get(key);
+    if(old?.cardStatementV301&&!row?.cardStatementV301)continue;
+    if(row?.cardStatementV301&&old&&!old.cardStatementV301){map.set(key,structuredClone(row));continue;}
+    if(old?.card_statement_purchase_id && !row?.card_statement_purchase_id)continue;
     if(kind==='cashExpenses'&&old&&String(row.id||'')&&String(old.id||'')===String(row.id)
         &&(old.semantic_manual_override===true||Number(old.semantic_transaction_edit_version||0)>=108)){
       // Preserve the current user's reviewed/editable cash record when restoring
@@ -522,7 +538,10 @@ function importRakutenAssetHistoryV295(obj){
  return {source:'楽天証券月次資産履歴',read:p.added+p.duplicates,added:p.added,duplicates:p.duplicates,review:0,message};
 }
 async function importCommonFileV244(file){
- if(!/\.json$/i.test(importDisplayName(file))&&!/^(application\/json|text\/json)$/i.test(String(file?.type||'')))return importOne(file);
+ if(!/\.json$/i.test(importDisplayName(file))&&!/^(application\/json|text\/json)$/i.test(String(file?.type||''))){
+   const statement=await globalThis.window?.householdCardStatementV301?.tryImport(file);
+   return statement || importOne(file);
+ }
  const obj=parsePlanningJsonV243(await file.text());
  const result=importWealthHistoryV292(obj)||importIdecoHistoryV293(obj)||importRakutenAssetHistoryV295(obj)||importPlanningPatchV242(obj);
  if(!result)throw Error('このJSONは部分更新ファイルではありません。全体バックアップは設定のバックアップ読込を使用してください。');

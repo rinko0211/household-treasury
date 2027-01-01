@@ -5,6 +5,7 @@
   const CATEGORY_DEFS={
     HOUSING:{label:'住居',defaultSpending:'NORMAL',subs:['RENT_MORTGAGE','HOME_MAINTENANCE','OTHER']},
     UTILITIES:{label:'公共料金',defaultSpending:'NORMAL',subs:['ELECTRICITY','WATER','GAS','OTHER']},
+    POSTAGE:{label:'郵送費',defaultSpending:'NORMAL',subs:['OTHER']},
     COMMUNICATION:{label:'通信',defaultSpending:'NORMAL',subs:['MOBILE','INTERNET','OTHER']},
     FOOD:{label:'食費',defaultSpending:'NORMAL',subs:['GROCERIES','EATING_OUT','CAFE','OTHER']},
     DAILY_GOODS:{label:'日用品',defaultSpending:'NORMAL',subs:['HOUSEHOLD','CLOTHING','OTHER']},
@@ -26,6 +27,7 @@
   const CATEGORY_ALIASES={
     FOOD:'FOOD',GROCERY:'FOOD',GROCERIES:'FOOD',EATING_OUT:'FOOD',RESTAURANT:'FOOD',CAFE:'FOOD',
     UTILITY:'UTILITIES',UTILITIES:'UTILITIES',UTILITY_ELECTRICITY:'UTILITIES',ELECTRICITY:'UTILITIES',WATER:'UTILITIES',GAS:'UTILITIES',
+    POSTAGE:'POSTAGE','郵送費':'POSTAGE','送料':'POSTAGE',
     PHONE:'COMMUNICATION',MOBILE:'COMMUNICATION',INTERNET:'COMMUNICATION',WIFI:'COMMUNICATION',COMMUNICATION:'COMMUNICATION',
     INSURANCE:'INSURANCE',AUTO_INSURANCE:'INSURANCE',LIFE_INSURANCE:'INSURANCE',
     CAR:'CAR',AUTO:'CAR',FUEL:'CAR',GASOLINE:'CAR',PARKING:'CAR',TOLL:'CAR',
@@ -77,6 +79,7 @@
     }
     const mapped=normalizeCategoryValue(existing);if(mapped)return mapped;
     const rules=[
+      ['POSTAGE',/(郵送費|郵送料|郵便料金|切手|レターパック|ゆうパック|宅急便|ヤマト運輸|佐川急便)/],
       ['UTILITIES',/(電気|デンキ|ELECTRIC|水道|スイドウ|GAS|ガス)/],
       ['COMMUNICATION',/(DOCOMO|ドコモ|AU|SOFTBANK|ソフトバンク|楽天モバイル|RAKUTENMOBILE|WIFI|WI-FI|INTERNET|光回線)/],
       ['INSURANCE',/(保険|ホケン|METLIFE|メットライフ)/],

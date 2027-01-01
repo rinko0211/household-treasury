@@ -131,9 +131,9 @@
   function masterById(st,id){return (st.masters?.cards||[]).find(c=>c.active!==false&&String(c.id)===String(id))||null}
   function sourceCardLabel(o){return String(o?.card||'未特定')}
   function masterPickerHtml(st,o,id,includeCash=false){
-    const current=String(o?.card_master_id||''),masters=activeCardMasters(st,current);
+    const current=String(o?.card_master_id||''),masters=activeCardMasters(st,current),statement=Boolean(o?.cardStatementV301);
     return `<div class="field" style="grid-column:1/-1;min-width:0"><label>登録カードマスター</label>
-      <select id="${id}" style="width:100%;max-width:100%">
+      <select id="${id}" ${statement?'disabled':''} style="width:100%;max-width:100%">
         <option value="" ${current?'':'selected'}>未紐付け（現在のカード名を保持）</option>
         ${includeCash?'<option value="__CASH__">現金払いに変更</option>':''}
         ${masters.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===current?'selected':''}>${esc(c.name)}${c.active===false?'（停止中）':''}</option>`).join('')}
@@ -142,6 +142,7 @@
     </div>`;
   }
   function validateCardMasterChoice(st,o,id){
+    if(o?.cardStatementV301&&String(id)!==String(o.card_master_id||''))throw Error('取込原本のカードは、支出分類の編集では変更できません。');
     if(!id)return null;
     const c=(st.masters?.cards||[]).find(c=>String(c.id)===String(id));
     if(!c||!c.name||(c.active===false&&String(o?.card_master_id||'')!==String(id)))throw Error('選択したカードマスターが存在しないか停止中です。選び直してください。');

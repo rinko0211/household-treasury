@@ -284,3 +284,21 @@ Import → CSV・PDF・手入力の横断重複点検で、原本CSV/PDF/レシ�
 - 候補生成は日付＋金額で索引化。非常に多い同日同額候補は判定せず保留件数を表示。公開リポジトリに個人の明細、店舗、カード番号を置きません。
 
 検証: node tests/cross-source-audit-v201.test.cjs と既存PDF/カード/家計支出/個人費回帰テスト。
+
+### 共通カード明細 CSV
+
+Import の「銀行・カード明細の取り込み」に、UTF-8 の `treasury-card-v1` CSV を読み込ませます。カードはマスターの ID または一意の登録名を指定します。JAL/DC PDF は既存の PDF 選択から取り込みます。楽天の標準 `enaviYYYYMM` ファイルは、一括払いの明細を共通確認画面で処理します。
+
+| 列 | 値 |
+|---|---|
+| `format` | 全行に `treasury-card-v1` |
+| `card_id`, `holder` | カードマスター ID または登録名。利用者は判明時に入力 |
+| `purchase_date`, `merchant`, `amount`, `payment_method` | 利用日（YYYY-MM-DD）、加盟店名、正の整数円、判明時の支払方法 |
+| `billing_month`, `due_date`, `status` | 請求月（YYYY-MM）、判明時の引落日、`pending` または `confirmed` |
+| `line_id`, `source` | カード会社で発行された明細 ID と原本情報。ID がない場合は空欄 |
+| `billing_month_status` | 任意。推定なら `estimated`。選択後に請求月を確認する |
+| `transaction_type` | 任意。`purchase`、`topup`、`topup_review`、`transfer` |
+| `bill_total` | 任意。原本で確認済みの請求総額。確定区分と引落日が必要 |
+| `issuer_card_identity` | 任意。対応する PDF のカード識別名が判明している場合に使用 |
+
+保留中の明細も請求見込に含まれます。消費との照合は同じファイルから再開できます。引落実績は、カード管理のカード別「請求と支出の照合」から確認できます。確定請求を保存できるのは、請求総額と引落日が原本で確認できる場合です。カード明細保存前の端末バックアップも同画面から書き出せます。

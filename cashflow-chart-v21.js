@@ -17,9 +17,9 @@
   const allowanceStart='2027-02-01';
   const insuranceDateFallback='2027-01-25';
   function insuranceEvent(model){
-    return model.f.rows.find(e=>Number(e.amount)>0&&
-      /保険金|保険給付|保険支払|歯科保険|親知らず/.test(String(e.name||''))&&
-      Math.abs(Number(e.amount)-insurance())<=1000);
+    const eligible=e=>Number(e.amount)>0;
+    return model.f.rows.find(e=>eligible(e)&&String(e.type||'').toUpperCase()==='INCOME_INSURANCE')
+      ||model.f.rows.find(e=>eligible(e)&&/保険金|保険給付|保険支払|歯科保険|親知らず|insurance/i.test(String(e.name||'')));
   }
   function allowanceMonths(date,model){
     const payday=Math.min(28,Math.max(1,Number(model.salaryDay)||18));
@@ -30,9 +30,11 @@
   function scenarioRows(model){
     const event=insuranceEvent(model);
     const insuranceDate=event?.date||insuranceDateFallback;
+    const eventIndex=event?model.f.rows.indexOf(event)+1:-1;
     return model.points.map(p=>{
-      const ins=p.date>=insuranceDate?insurance():0;
-      const underlying=p.balance-(event?ins:0);
+      const applied=event? p.index>=eventIndex : p.index>0&&p.date>=insuranceDate;
+      const ins=applied?insurance():0;
+      const underlying=p.balance-(event&&applied?Number(event.amount):0);
       const paidMonths=allowanceMonths(p.date,model);
       const allowanceTotal=paidMonths*allowance();
       return {...p,baseline:underlying,solo:underlying+allowanceTotal,

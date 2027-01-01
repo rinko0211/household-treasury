@@ -40,7 +40,7 @@ function loadReview(){
   const value=JSON.parse(window.localStorage?.getItem(STORAGE_KEY)||'[]');
   if(Array.isArray(value))items=value.filter(x=>
    x&&['purchase','cash_expense','cash'].includes(x.kind)&&typeof x.id==='string'&&
-   x.id.length<=200&&x.reviewed!==true).slice(-MAX_ITEMS).map(x=>({kind:x.kind,id:x.id,reviewed:false}));
+   x.id.length<=1000&&x.reviewed!==true).slice(-MAX_ITEMS).map(x=>({kind:x.kind,id:x.id,allowExcluded:x.allowExcluded===true,reviewed:false}));
   persistReview();
  }catch{items=[]}
 }
@@ -62,15 +62,17 @@ function label(item,row){
  const owner=nature==='PERSONAL'?row.personal_owner_v193==='wife'?'（妻）':row.personal_owner_v193==='self'?'（本人）':'（対象未設定）':'';
  return spend+' / '+n+owner;
 }
-function needsReview(row){
- return !!row && row.deleted!==true && !row.deleted_at && row.absorbed!==true && row.count_in_spending!==false && row.reference_only_v200!==true;
+function needsReview(row,item){
+ if(!row||row.deleted===true||row.deleted_at||row.absorbed===true||row.manually_deleted_v192||
+    row.cardStatementV301?.pending||row.reconciliation_status==='ABSORBED_DUPLICATE')return false;
+ return item?.allowExcluded===true||(row.count_in_spending!==false&&row.reference_only_v200!==true);
 }
 function nextFor(kind,id){
  const index=items.findIndex(x=>x.kind===String(kind)&&x.id===String(id)),st=raw();
- if(index<0)return items.find(x=>!x.reviewed&&needsReview(lookup(x,st)))||null;
+ if(index<0)return items.find(x=>!x.reviewed&&needsReview(lookup(x,st),x))||null;
  for(let step=1;step<items.length;step++){
   const next=items[(index+step)%items.length];
-  if(!next.reviewed&&needsReview(lookup(next,st)))return {kind:next.kind,id:next.id};
+  if(!next.reviewed&&needsReview(lookup(next,st),next))return {kind:next.kind,id:next.id};
  }
  return null;
 }
@@ -86,7 +88,7 @@ function mount(){
  host.style.cssText='margin-top:4px;overflow-wrap:anywhere';
  host.innerHTML='<div class="title" style="margin-bottom:6px">取込直後の明細を確認・編集</div>'+
   '<p class="tiny" id="postImportReviewStatusV229" role="status" aria-live="polite"></p>'+
-  '<p class="tiny">未確認の取込明細のみ。保存すると一覧から消えます。元の明細は登録済みです。</p>'+
+  '<p class="tiny">取込済みの明細を支出ページと同じフォームで編集できます。編集を保存すると次の明細に進みます。</p>'+
   '<div id="postImportReviewListV229" style="max-height:260px;overflow:auto;margin-top:9px"></div>'+
   '<div id="postImportInlineEditorV229" style="margin-top:12px"></div>'+
   '<div class="controls" style="margin-top:9px"><button type="button" class="btn secondary" data-postimport-confirm-all>すべて確認済みにする</button><button type="button" class="btn secondary" data-postimport-hide>この一覧を閉じる</button></div>';
@@ -117,7 +119,7 @@ function renderList(){
  const st=raw(),index=new Map();
  for(const kind of ['purchase','cash_expense','cash'])sourceRows(st,kind).forEach((row,i)=>index.set(key(kind,rowId(kind,row,i)),row));
  const seen=new Set();
- const pending=items.filter(x=>{const k=key(x.kind,x.id);if(x.reviewed||seen.has(k)||!needsReview(index.get(k)))return false;seen.add(k);return true});
+ const pending=items.filter(x=>{const k=key(x.kind,x.id);if(x.reviewed||seen.has(k)||!needsReview(index.get(k),x))return false;seen.add(k);return true});
  if(pending.length!==items.length){items=pending;persistReview()}
  host.hidden=!items.length&&!lastConfirmed;
  status.textContent=items.length?'未確認 '+items.length+'件':lastConfirmed?lastConfirmed+'件を確認済みにしました。':'';
@@ -152,10 +154,11 @@ function receive(records,autoOpen=true){
  const st=raw();
  for(const ref of records){
   const kind=String(ref?.kind||''),id=String(ref?.id||'');
-  if(!['purchase','cash_expense','cash'].includes(kind)||!id||id.length>200)continue;
-  if(!needsReview(lookup({kind,id},st)))continue;
+  if(!['purchase','cash_expense','cash'].includes(kind)||!id||id.length>1000)continue;
+  const item={kind,id,allowExcluded:ref.allowExcluded===true,reviewed:false};
+  if(!needsReview(lookup(item,st),item))continue;
   if(items.some(x=>x.kind===kind&&x.id===id))continue;
-  items.push({kind,id,reviewed:false});appended++;if(!first)first={kind,id};
+  items.push(item);appended++;if(!first)first={kind,id};
  }
  if(!appended)return;
  lastConfirmed=0;
@@ -175,7 +178,11 @@ function install(){
  importOne=async function(file){
   const before=snapshot();
   const result=await previous(file);
-  if(!result?.skipped&&!result?.cancelled){const refs=difference(before,snapshot());receive(refs);window.householdCrossSourceAuditV201?.notifyAfterImport?.(refs,{pdf:/^MDC_PDF_/i.test(String(file?.name||''))})}
+  if(!result?.skipped&&!result?.cancelled){
+   const refs=difference(before,snapshot());
+   receive([...(result?.editableRecords||[]),...refs]);
+   window.householdCrossSourceAuditV201?.notifyAfterImport?.(refs,{pdf:/^MDC_PDF_/i.test(String(file?.name||''))});
+  }
   return result;
  };
  importOne.__postImportReviewV229=true;
@@ -202,7 +209,7 @@ window.addEventListener?.('treasury:import-review-saved',event=>{
  if(wasEditing&&next&&items.some(x=>x.kind===next.kind&&x.id===next.id)){
   // Defer opening until the canonical editor has finished its save/close cycle.
   window.setTimeout?.(()=>{
-   if(items.some(x=>x.kind===next.kind&&x.id===next.id)&&needsReview(lookup(next)))open(next.kind,next.id);
+   if(items.some(x=>x.kind===next.kind&&x.id===next.id)&&needsReview(lookup(next),next))open(next.kind,next.id);
   },0);
  }
 });

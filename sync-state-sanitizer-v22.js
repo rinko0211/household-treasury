@@ -96,14 +96,14 @@
   injectClassic('./settings-ux-v45.js?v=180', 'data-household-settings-ux-v45');
   injectClassic('./card-autolink-v46.js?v=46', 'data-household-card-autolink-v46');
   injectClassic('./observer-guard-v50.js?v=50', 'data-household-observer-guard-v50');
-  injectClassic('./semantic-model-v47.js?v=246', 'data-household-semantic-model-v47');
+  injectClassic('./semantic-model-v47.js?v=301', 'data-household-semantic-model-v47');
   // v107: explicit NORMAL/SPECIAL -> category -> raw-detail drilldown. Does not alter bank/current balances.
   injectClassic('./cash-expense-analytics-v106.js?v=178', 'data-household-cash-expense-analytics-v106');
   injectClassic('./mufg-card-semantics-v75.js?v=75', 'data-household-mufg-card-semantics-v75');
   injectClassic('./semantic-observer-guard-v71.js?v=185', 'data-household-semantic-observer-guard-v71');
   injectClassic('./cash-card-reclass-v178.js?v=193', 'data-household-cash-card-reclass-v178');
   injectClassic('./card-cash-reclass-v179.js?v=193', 'data-household-card-cash-reclass-v179');
-  injectClassic('./semantic-ui-v48.js?v=277', 'data-household-semantic-ui-v48');
+  injectClassic('./semantic-ui-v48.js?v=301', 'data-household-semantic-ui-v48');
   injectClassic('./semantic-review-stability-v76.js?v=76', 'data-household-semantic-review-stability-v76');
   injectClassic('./card-identity-v51.js?v=51', 'data-household-card-identity-v51');
   injectClassic('./card-forecast-v49.js?v=226', 'data-household-card-forecast-v49');
@@ -136,7 +136,7 @@
   injectClassic('./planning-model-v80.js?v=225', 'data-household-planning-model-v80');
   injectClassic('./planning-ui-v80.js?v=246', 'data-household-planning-ui-v80');
   // v81 is the card-cycle authority and restores bank balances to the planning dashboard.
-  injectClassic('./card-cycle-v81.js?v=268', 'data-household-card-cycle-v81');
+  injectClassic('./card-cycle-v81.js?v=301', 'data-household-card-cycle-v81');
   // v97 preserves unsaved draft card selections in annual/fixed editors.
   injectClassic('./card-cycle-ui-v81.js?v=97', 'data-household-card-cycle-ui-v81');
   injectClassic('./dashboard-bank-v81.js?v=273', 'data-household-dashboard-bank-v81');
@@ -170,7 +170,7 @@
   injectClassic('./handoff-audit-readonly-v141.js?v=141', 'data-household-handoff-audit-v141');
   injectClassic('./dcard-csv-import-v140.js?v=141', 'data-household-dcard-csv-v140');
   // v144: final PDF statement delta resolver; must load after all CSV wrappers.
-  injectClassic('./mdc-pdf-delta-v144.js?v=273', 'data-household-mdc-pdf-delta-v144');
+  injectClassic('./mdc-pdf-delta-v144.js?v=301', 'data-household-mdc-pdf-delta-v144');
   injectClassic('./mdc-cross-source-reconcile-v166.js?v=192', 'data-household-mdc-cross-source-v166');
   // v168: final owner of structured receipt CSV, after other CSV/PDF wrappers.
   injectClassic('./structured-expense-import-v168.js?v=192', 'data-household-structured-expense-v168');
@@ -179,13 +179,13 @@
   // v202: read the three receipt / detail / provisional shopping CSVs after existing providers.
   injectClassic('./receipt-bundle-import-v202.js?v=209', 'data-household-receipt-bundle-v202');
   // v213: a standalone, editable generic expense CSV import (never a forged card statement).
-  injectClassic('./simple-expense-import-v213.js?v=230', 'data-household-simple-expense-v213');
+  injectClassic('./simple-expense-import-v213.js?v=301', 'data-household-simple-expense-v213');
   // v203: independent budget metrics for the expense summary.
   injectClassic('./expense-budget-metrics-v203.js?v=204','data-household-expense-budget-v203');
   // v205: wife-only reference view, direct toggles, and reversible payment evidence.
   injectClassic('./wife-personal-reference-v205.js?v=205','data-household-wife-reference-v205');
   // v229: show newly imported transactions and reuse exactly the same 支出 editor.
   // Keep last so that every provider's importOne wrapper is already installed.
-  injectClassic('./import-postedit-v229.js?v=274','data-household-import-postedit-v229');
+  injectClassic('./import-postedit-v229.js?v=301','data-household-import-postedit-v229');
   // v92/v93 exact d-card overlay retired in v94.
 })();

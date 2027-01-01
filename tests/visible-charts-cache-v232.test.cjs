@@ -17,7 +17,7 @@ const handlers={},deleted=[],copied=[],network=[];
 const oldName=fs.readFileSync('sw.js','utf8').match(/const LEGACY_CACHE="([^"]+)"/)[1];
 const newName=fs.readFileSync('sw.js','utf8').match(/const CACHE="([^"]+)"/)[1];
 const scope='https://example.test/app/';
-const oldAsset=scope+'expense-nature-rules-v152.js?v=159';
+const oldAsset=scope+'manual-expense-delete-v192.js?v=192';
 const response=()=>({ok:true,clone:response});
 const oldCache=new Map([[oldAsset,response()]]),current=new Map();
 const caches={keys:async()=>[oldName,newName,'household-treasury-v229-old','unrelated-cache'],

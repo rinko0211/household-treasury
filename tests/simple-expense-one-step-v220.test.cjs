@@ -16,8 +16,9 @@ const style=html.match(/\.\/ui-modern-v169\.css\?v=\d+/)?.[0];
 assert.ok(style&&sw.includes(style),'Current responsive stylesheet matches the offline manifest');
 const sanitizerAsset=html.match(/\.\/sync-state-sanitizer-v22\.js\?v=\d+/)?.[0];
 assert.ok(sanitizerAsset&&sw.includes(sanitizerAsset));
-assert.ok(loader.includes('simple-expense-import-v213.js?v=230'));
-assert.ok(sw.includes('./simple-expense-import-v213.js?v=230'));
+const simpleAsset=loader.match(/\.\/simple-expense-import-v213\.js\?v=\d+/)?.[0];
+assert.ok(simpleAsset,'Simple import asset is loaded');
+assert.ok(sw.includes(simpleAsset),'Simple import asset is cached');
 let state={cashExpenses:[],purchaseEvents:[]},writes=0,backups=0,confirms=0,syncs=0;
 const w={
  getTreasuryStateRaw:()=>state,

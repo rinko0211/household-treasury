@@ -9,6 +9,7 @@ const cases=[
  ['HOUSING','RENT_MORTGAGE=FIXED|HOME_MAINTENANCE=SPECIAL|OTHER=REVIEW'],
  ['UTILITIES','ELECTRICITY=FIXED|WATER=FIXED|GAS=FIXED|OTHER=REVIEW'],
  ['COMMUNICATION','MOBILE=FIXED|INTERNET=FIXED|OTHER=REVIEW'],
+ ['POSTAGE','OTHER=VARIABLE'],
  ['FOOD','GROCERIES=VARIABLE|EATING_OUT=VARIABLE|CAFE=VARIABLE|OTHER=VARIABLE'],
  ['DAILY_GOODS','HOUSEHOLD=VARIABLE|CLOTHING=VARIABLE|OTHER=VARIABLE'],
  ['CHILD','CHILDCARE=REVIEW|SCHOOL=REVIEW|GOODS=VARIABLE|OTHER=VARIABLE'],
@@ -30,8 +31,8 @@ const expected={};
 for(const [category,list] of cases)for(const piece of list.split('|')){
  const [sub,nature]=piece.split('=');expected[category+'.'+sub]=nature;
 }
-equal(Object.keys(api.rules).length,68,'Exactly 68 approved subcategories');
-equal(Object.keys(api.subcategoryLabels).length,68,'All subcategories labelled');
+equal(Object.keys(api.rules).length,Object.keys(expected).length,'Exactly the approved subcategories');
+equal(Object.keys(api.subcategoryLabels).length,Object.keys(expected).length,'All subcategories labelled');
 equal(Object.keys(api.masters).length,7,'All 7 user-approved fixed masters');
 for(const [k,nature] of Object.entries(expected))equal(api.rules[k],nature,'Selected '+k);
 const semantic={

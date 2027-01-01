@@ -63,7 +63,7 @@
     ['SUPERSEDED','EXPIRED_UNVERIFIED','SUSPENDED_UNVERIFIED'].includes(String(o.reconciliation_status||'').toUpperCase()));
   function manualOverride(st,card,ym){const o=overrideRecord(st,card,ym);return inactiveOverride(o)?null:o}
   function meaningfulActual(st,card,ym){return (st.cardSettlements||[]).find(s=>cardMatches(st,s.card,card)&&String(s.due_date||'').slice(0,7)===ym&&Number.isFinite(Number(s.amount))&&Math.abs(Number(s.amount))>0)||null}
-  function purchaseAmount(p){const v=p?.payment_amount;return v!==null&&v!==''&&Number.isFinite(Number(v))?Math.abs(Number(v)):Math.abs(Number(p?.original_amount)||0)}
+  function purchaseAmount(p){const v=p?.cardStatementV301?.amount??p?.payment_amount;return v!==null&&v!==''&&Number.isFinite(Number(v))?Math.abs(Number(v)):Math.abs(Number(p?.original_amount)||0)}
   function masterDay(m){if(String(m?.cadence||'').toUpperCase()==='ONCE'&&/^\d{4}-\d{2}-\d{2}$/.test(String(m.plannedDate||'')))return Number(m.plannedDate.slice(8,10));for(const v of [m?.dueDay,m?.paymentDay,m?.day]){const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=31)return n}return 1}
   // An ordinary unposted card-routed fixed cost is NOT an additional card
   // liability. Preserve only explicitly budgeted annual SPECIAL purchases.
@@ -125,7 +125,7 @@
     const preserveCardClaim=p?.wife_card_claim_preserved_v205===true&&
       p?.reference_only_v200===true&&p?.personal_owner_v193==='wife'&&
       p?.count_in_spending===false;
-    return (p?.count_in_spending!==false||preserveCardClaim) &&
+    return (p?.count_in_spending!==false||preserveCardClaim||p?.cardStatementV301) &&
       !['ABSORBED_DUPLICATE','RECLASSIFIED_CASH_PAYMENT'].includes(String(p?.reconciliation_status||'')) &&
       !p?.is_refinance_adjustment&&!p?.is_refinanced;
   }
@@ -147,8 +147,14 @@
       const base=baselineOf(card),useBaseline=base>0;
       for(let ym=range.from.slice(0,7);ym<=range.to.slice(0,7);ym=addMonths(ym,1))if(useBaseline||manualOverride(st,card.name,ym))months.add(ym);
       for(const ym of [...months].sort()){
-        const defaultDate=dateFor(ym,settleDay);if(defaultDate<range.from||defaultDate>range.to)continue;if(meaningfulActual(st,card.name,ym))continue;if(inactiveOverride(overrideRecord(st,card.name,ym)))continue;
-        const purchases=knownForCard(st,card,ym),known=purchases.reduce((a,p)=>a+purchaseAmount(p),0),
+        if(meaningfulActual(st,card.name,ym))continue;if(inactiveOverride(overrideRecord(st,card.name,ym)))continue;
+        const purchases=knownForCard(st,card,ym);
+        const dueDates=[...new Set(purchases.map(p=>p.cardStatementV301?.due).filter(Boolean))];
+        const defaultDate=dueDates.length===1?dueDates[0]:dateFor(ym,settleDay);
+        if(defaultDate<range.from||defaultDate>range.to)continue;
+        if(dueDates.length>1)warnings.push({card:card.name,reason:'請求予定日が複数あります',billing_month:ym});
+        if(purchases.some(p=>p.cardStatementV301)&&root.householdCardStatementV301?.bankMatch(st,card,defaultDate))continue;
+        const known=purchases.reduce((a,p)=>a+purchaseAmount(p),0),
           sched=(scheduled.get(ym)||[]).filter(s=>!purchases.some(p=>linkedToMaster(p,s.master))),
           scheduledTotal=sched.reduce((a,s)=>a+s.amount,0),o=manualOverride(st,card.name,ym),exactD=false;
         // The configured baseline is a floor for *posted* purchases. Explicit

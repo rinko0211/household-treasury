@@ -81,6 +81,13 @@
       horizon.innerHTML='<option value="30">30日</option><option value="60">60日</option><option value="90" selected>90日</option>';
       horizon.addEventListener('change',renderCashflowChart);
     }
+    let extended=[...horizon.options].find(option=>option.value==='180');
+    if(!extended){
+      extended=document.createElement('option');
+      extended.value='180';
+      horizon.appendChild(extended);
+    }
+    extended.textContent='180日（約6か月）';
     card.querySelector('#cashflowChartHorizonControlV273').appendChild(horizon);
     grid.insertBefore(card,grid.firstChild);
   }

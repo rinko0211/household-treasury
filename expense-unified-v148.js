@@ -457,6 +457,10 @@ function render(){
  const difference=income-total,ratio=income>0?(economic&&!specialView?scopedBuckets(all,false).reduce((v,g)=>v+g.amount,0):total)*100/income:null;
  const ordinaryBuckets=economic&&!specialView?scopedBuckets(all,false):all;
  const surplus=monthlySurplus(income,all);
+ const actualIncome=normalSummary&&usage.byKind.income.length?usage.income:null;
+ const actualReal=actualIncome===null?null:actualIncome-surplus.expense;
+ const actualNominal=actualReal===null?null:actualReal-surplus.investment;
+ const actualLine=(key,label,value)=>'<small class="hub-breakdown" data-hub-actual="'+key+'">（'+label+' '+(value===null?'実績未登録':yen(value))+'）</small>';
  // When income has not been imported for the current cycle, keep the
  // category composition bar useful by using total spending as its basis.
  const chartBaseline=economic&&income<=0?ordinaryBuckets.reduce((v,g)=>v+g.amount,0):income;
@@ -488,9 +492,12 @@ function render(){
  html+='<div class="hub-card">'+
  '<div class="hub-overview">'+
  (economic&&!specialView?[
- ['収入（ボーナス除く）',income],['支出全体',surplus.expense],['投資額',surplus.investment],['名目収支',surplus.nominal],['実質収支',surplus.real]
- ].map(([label,value],index)=>'<div class="hub-totals"><span>'+label+'</span><b>'+yen(value)+'</b>'+
- (index===1?'<small class="hub-breakdown">内訳：通常 '+yen(surplus.ordinary)+' ／ 特別 '+yen(surplus.special)+'</small>':'')+'</div>').join(''): '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
+ ['収入（ボーナス除く）',income,actualLine('income','その他の収入含む',actualIncome)],
+ ['支出全体',surplus.expense,'<small class="hub-breakdown">内訳：通常 '+yen(surplus.ordinary)+' ／ 特別 '+yen(surplus.special)+'</small>'],
+ ['投資額',surplus.investment,''],
+ ['名目収支',surplus.nominal,actualLine('nominal','全収入ベース',actualNominal)],
+ ['実質収支',surplus.real,actualLine('real','全収入ベース',actualReal)]
+ ].map(([label,value,note])=>'<div class="hub-totals"><span>'+label+'</span><b>'+yen(value)+'</b>'+note+'</div>').join(''): '<div class="hub-totals"><span>'+(economic?(specialView?'ボーナス支出・資金用途合計':'通常・特別支出の合計'):'口座資金流出合計（消費とは別）')+'</span><b>'+yen(total)+'</b></div>'+
  '<div class="hub-totals hub-balance"><span>'+(economic?(specialView?'ボーナス残額':'通常収支'):'確認済み入金との差（口座移動を含む）')+'</span>'+
  '<b style="color:'+(difference<0?'#ffa9a0':'#e9fdf7')+'">'+(difference>0?'+':'')+yen(difference)+'</b></div>')+
  '</div>'+

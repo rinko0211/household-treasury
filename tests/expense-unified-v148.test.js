@@ -797,3 +797,53 @@ console.log('PASS '+asserts+' expense unified v148 assertions');
  const current={...prior,date:'2026-10-02',economic_type:'EXPENSE',cashflow_type:'UNKNOWN',semantic_manual_override:true};
  eq(window.householdUsageLedgerV157.bankKindWithHistory(current,{cashTransactions:[prior,current]}),'expense','explicit expense wins over history');
 }
+
+// The secondary KPIs use the canonical income for the displayed period.
+{
+ const previous=window.getTreasuryStateRaw;
+ const originalMonth=app.getSelection().month;
+ const originalCycle=app.getSelection().cycle;
+ const transfer={id:'transfer-in',date:'2026-12-11',amount:20000,economic_type:'TRANSFER',is_transfer:true,description_raw:'口座振替'};
+ const other={id:'other-income',date:'2026-12-20',amount:50000,economic_type:'INCOME',cashflow_type:'INCOME_OTHER',description_raw:'臨時手当'};
+ const snapshot={settings:{salaryDay:18,salary:300000},cashTransactions:[
+   {id:'salary',date:'2026-12-18',amount:340000,economic_type:'INCOME',cashflow_type:'INCOME_SALARY',description_raw:'給与'},
+   {id:'bonus',date:'2026-12-10',amount:180000,economic_type:'INCOME',cashflow_type:'INCOME_BONUS',description_raw:'賞与'},
+   other,{...other,id:'duplicate-bank-import'},transfer,
+   {id:'future-income',date:'2027-01-10',amount:27000,economic_type:'INCOME',description_raw:'別月の収入'},
+   {id:'invest',date:'2026-12-22',amount:-2500,economic_type:'INVESTMENT',cashflow_type:'INVESTMENT_CONTRIBUTION',description_raw:'iDeCo'}
+ ],cashExpenses:[
+   {id:'usual',date:'2026-12-23',amount:1500,description:'日用品',economic_type:'EXPENSE',spending_class:'NORMAL'},
+   {id:'special',date:'2026-12-24',amount:4000,description:'臨時支出',economic_type:'EXPENSE',spending_class:'SPECIAL'}
+ ],purchaseEvents:[]};
+ const month=value=>{
+   const control=dom.get('hubMonthV148');
+   control.value=value;
+   for(const change of control.evt.change||[])change();
+ };
+ try{
+   window.getTreasuryStateRaw=()=>snapshot;
+   app.render();
+   if(app.getSelection().lens!=='economic')btn('lens','economic');
+   if(app.getSelection().scope!=='ordinary')btn('scope','ordinary');
+   if(app.getSelection().cycle!=='calendar')btn('cycle','calendar');
+   month('2026-12');
+   ok(root.innerHTML.includes('収入（ボーナス除く）</span><b>￥350,000</b>'),'Existing ordinary income is preserved');
+   ok(root.innerHTML.includes('名目収支</span><b>￥342,000</b>'),'Existing nominal balance is preserved');
+   ok(root.innerHTML.includes('実質収支</span><b>￥344,500</b>'),'Existing real balance is preserved');
+   ok(root.innerHTML.includes('data-hub-actual="income">（その他の収入含む ￥570,000）'),'Actual income includes bonus once and excludes transfers');
+   ok(root.innerHTML.includes('data-hub-actual="nominal">（全収入ベース ￥562,000）'),'Actual nominal balance subtracts spending and investment');
+   ok(root.innerHTML.includes('data-hub-actual="real">（全収入ベース ￥564,500）'),'Actual real balance subtracts spending only');
+   month('2027-02');
+   ok(root.innerHTML.includes('data-hub-actual="income">（その他の収入含む 実績未登録）'),'Missing income is identified as unrecorded');
+   btn('scope','special');
+   ok(!root.innerHTML.includes('data-hub-actual='),'Bonus overview keeps its own income presentation');
+   btn('scope','ordinary');
+   btn('lens','cash');
+   ok(!root.innerHTML.includes('data-hub-actual='),'Bank cashflow mode keeps its own income presentation');
+   btn('lens','economic');
+ }finally{
+   window.getTreasuryStateRaw=previous;
+   if(app.getSelection().cycle!==originalCycle)btn('cycle',originalCycle);
+   month(originalMonth);
+ }
+}

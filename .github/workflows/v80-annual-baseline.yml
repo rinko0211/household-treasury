@@ -6,6 +6,7 @@ on:
     paths:
       - 'planning-model-v80.js'
       - 'planning-ui-v80.js'
+      - 'semantic-ui-v48.js'
       - '.github/workflows/v80-annual-baseline.yml'
   workflow_dispatch:
 
@@ -25,16 +26,16 @@ jobs:
           node --check planning-model-v80.js
           node --check planning-ui-v80.js
           node tests/ci-current-assets-v180.cjs planning-model-v80.js planning-ui-v80.js
-      - name: Check annual special separation
+      - name: Check scheduled payment groups
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq "annualSpecialV80" planning-ui-v80.js
-          grep -Fq "年間特別費・年払い" planning-ui-v80.js
-          grep -Fq "毎月・準固定費" planning-ui-v80.js
-          grep -Fq "data-v48-add=\"ANNUAL\"" planning-ui-v80.js
-          grep -Fq "annualHost.appendChild(box)" planning-ui-v80.js
-          grep -Fq "legacyAction" planning-ui-v80.js
+          node --check semantic-ui-v48.js
+          node tests/ci-current-assets-v180.cjs semantic-ui-v48.js
+          grep -Fq "title: '年間', cadences: ['ANNUAL', 'SEMI_FIXED']" semantic-ui-v48.js
+          grep -Fq "title: '毎月固定', cadences: ['MONTHLY', 'BIMONTHLY']" semantic-ui-v48.js
+          grep -Fq "title: '単発', cadences: ['ONCE']" semantic-ui-v48.js
+          grep -Fq "enhanceAnnualBoxes" planning-ui-v80.js
           grep -Fq "年間特別費・ボーナス使途" planning-ui-v80.js
           ! grep -Fq "MutationObserver" planning-ui-v80.js
           ! grep -Fq "setInterval" planning-ui-v80.js

@@ -11,6 +11,12 @@ const existingBonus=structuredClone(st);
 existingBonus.bonusPlans=[{date:'2027-06-28',expected_amount:399000}];
 existingBonus.cashTransactions.push({date:'2027-12-09',amount:488000,cashflow_type:'INCOME_BONUS'});
 assert.equal(ctx.preparePlanningPatchV242(existingBonus,bonusPatch).changed.length,0);
+const compatibleBonusPatch={...bonusPatch,events:bonusPatch.events.map(e=>({...e,type:'INCOME_OTHER',income_kind:'INCOME_BONUS'}))};
+assert.deepEqual(ctx.preparePlanningPatchV242(st,compatibleBonusPatch).next.events,bonusResult.next.events);
+assert.equal(ctx.preparePlanningPatchV242(existingBonus,compatibleBonusPatch).changed.length,0);
+assert.equal(ctx.preparePlanningPatchV242(bonusResult.next,compatibleBonusPatch).changed.length,0);
+assert.throws(()=>ctx.preparePlanningPatchV242(st,{...bonusPatch,events:[null]}),/予定 1 件目/);
+
 assert.throws(()=>ctx.preparePlanningPatchV242(st,{...bonusPatch,events:[{...bonusPatch.events[0],amount:-430000}]}));
 assert.equal(ctx.parsePlanningJsonV243('\uFEFF {"format":"treasury-planning-patch-v1"} ').format,'treasury-planning-patch-v1');
 assert.throws(()=>ctx.parsePlanningJsonV243('bad JSON'));

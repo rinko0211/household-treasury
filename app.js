@@ -443,15 +443,18 @@ function preparePlanningPatchV242(current,patch){
    changed.push(x.name+'：'+date+'から2か月ごと / '+x.amount+'円（予定）');
  }
  next.events=next.events||[];
- for(const e of patch.events||[]){
-   if(!/^patch:[a-z0-9:-]{1,100}$/.test(e.id)||!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!money(e.amount)||!e.amount||!['INCOME_OTHER','INCOME_BONUS','OTHER_SPECIAL'].includes(e.type)||typeof e.name!=='string'||!e.name.trim())throw Error('予定の更新値が不正です');
+ for(const [index,e] of (patch.events||[]).entries()){
+   if(!e||!/^patch:[a-z0-9:-]{1,100}$/.test(e.id)||!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!money(e.amount)||!e.amount||!['INCOME_OTHER','INCOME_BONUS','OTHER_SPECIAL'].includes(e.type)||typeof e.name!=='string'||!e.name.trim())throw Error(`予定の更新値が不正です（予定 ${index+1} 件目。識別子・日付・金額・区分・名称を確認してください）`);
    const existing=next.events.find(x=>x.id===e.id||(x.date===e.date&&Number(x.amount)===e.amount&&x.name===e.name));
    if(existing){skipped.push(e.name+'：既存予定を維持');continue}
    if((next.eventArchiveV104||[]).some(x=>x.id===e.id||x.source_event_id===e.id)){skipped.push(e.name+'：処理済み');continue}
    // Only suppress the expected inflow on a matching confirmed amount/date;
    // do not guess whether a spouse transfer was actually completed.
    if(e.amount>0&&(next.cashTransactions||[]).some(x=>x.date===e.date&&Number(x.amount)===e.amount)){skipped.push(e.name+'：銀行実績あり');continue}
-   const income=e.amount>0,bonus=e.type==='INCOME_BONUS';
+   // Legacy imports accept INCOME_OTHER. An explicit income kind retains
+   // the bonus classification when a patch also needs to work on those clients.
+   const income=e.amount>0;
+   const bonus=e.type==='INCOME_BONUS'||(e.type==='INCOME_OTHER'&&e.income_kind==='INCOME_BONUS');
    if(income===(e.type==='OTHER_SPECIAL'))throw Error('予定区分と金額の符号が不一致');
    if(bonus){
      const month=e.date.slice(0,7),date=new Date(e.date+'T00:00:00Z');
@@ -466,7 +469,7 @@ function preparePlanningPatchV242(current,patch){
        skipped.push(e.name+'：同じ月の賞与予定・実績を維持');continue;
      }
    }
-   next.events.push({id:e.id,date:e.date,name:e.name.slice(0,100),amount:e.amount,type:e.type,ordinary_or_special:income?'INCOME':'SPECIAL',expense_scope:income?'INCOME':'SPECIAL',economic_type:income?'INCOME':'EXPENSE',spending_class:income?null:'SPECIAL',future_kind:income?'INCOME':'EXPENSE',certainty:e.confirmed?'CONFIRMED':'ESTIMATED',estimated:!e.confirmed,recurring:'NONE',record_kind:'SCHEDULE',note:String(e.note||'').slice(0,300)});
+   next.events.push({id:e.id,date:e.date,name:e.name.slice(0,100),amount:e.amount,type:bonus?'INCOME_BONUS':e.type,ordinary_or_special:income?'INCOME':'SPECIAL',expense_scope:income?'INCOME':'SPECIAL',economic_type:income?'INCOME':'EXPENSE',spending_class:income?null:'SPECIAL',future_kind:income?'INCOME':'EXPENSE',certainty:e.confirmed?'CONFIRMED':'ESTIMATED',estimated:!e.confirmed,recurring:'NONE',record_kind:'SCHEDULE',note:String(e.note||'').slice(0,300)});
    changed.push(e.name+'：'+e.date+' / '+e.amount+'円（予定）');
  }
  if(changed.length&&next.masters)next.masters.updatedAt=new Date().toISOString();

@@ -6,19 +6,24 @@
   function forecastBreakdown(row) {
     if (row?.remaining_ordinary_total == null) return '';
     const yen = n => new Intl.NumberFormat('ja-JP', {style:'currency',currency:'JPY'}).format(Number(n) || 0);
-    const line = (label, amount) => `<div class="row"><span>${label}</span><b>${yen(amount)}</b></div>`;
+    const line = (label, amount, term = false) =>
+      `<div class="row"${term ? ' data-v81-bill-term' : ''}><span>${label}</span><b>${yen(amount)}</b></div>`;
+    const terms = [
+      ['取込済みの通常利用', row.known_ordinary_total],
+      ['取込済みの特別費', row.posted_special_total],
+      ['残りの通常利用見込み', row.remaining_ordinary_total],
+      ['未反映の特別費予定', row.planned_special_total]
+    ];
+    if (row.override_adjustment_total > 0) terms.push(['月別補正の差額', row.override_adjustment_total]);
     const closing = /^\d{4}-\d{2}-\d{2}$/.test(row.closing_date || '') ? `締め日 ${row.closing_date}。 ` : '';
+    const budget = row.baseline_amount > 0 ? `<div>参考　通常利用の月額目安 ${yen(row.baseline_amount)}</div>` : '';
     const note = row.ordinary_projection_disabled ?
       'この月は通常利用の残り見込みを加えていません。' :
-      '通常利用は、取込済みの分だけ月額標準から差し引きます。締め日後も、未反映の明細があり得るため、請求が確認できるまで残り見込みを保持します。';
+      '締め日後も、請求が確認できるまで通常利用の残り見込みを保持します。';
     return line('見込請求額（現金引落）', Math.abs(row.amount)) +
-      line('月額標準（通常利用の目安）', row.baseline_amount) +
-      line('取込済みの通常利用', row.known_ordinary_total) +
-      line('取込済みの特別費', row.posted_special_total) +
-      line('残りの通常利用見込み', row.remaining_ordinary_total) +
-      line('未反映の特別費予定', row.planned_special_total) +
-      (row.override_adjustment_total > 0 ? line('月別補正の差額', row.override_adjustment_total) : '') +
-      `<div class="tiny" style="margin-top:8px">${closing}${note}</div>`;
+      '<div data-v81-bill-terms><div class="tiny" style="margin-top:8px">見込請求額に足す内訳</div>' +
+      terms.map(([label, amount]) => line(label, amount, true)).join('') + '</div>' +
+      `<div class="tiny" style="margin-top:8px" data-v81-bill-reference>${budget}<div>${closing}${note}</div></div>`;
   }
 
   function cardById(id){return (stateNow().masters?.cards||[]).find(c=>String(c.id)===String(id))||null}

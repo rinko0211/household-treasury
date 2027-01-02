@@ -138,7 +138,7 @@
   // v81 is the card-cycle authority and restores bank balances to the planning dashboard.
   injectClassic('./card-cycle-v81.js?v=309', 'data-household-card-cycle-v81');
   // v97 preserves unsaved draft card selections in annual/fixed editors.
-  injectClassic('./card-cycle-ui-v81.js?v=309', 'data-household-card-cycle-ui-v81');
+  injectClassic('./card-cycle-ui-v81.js?v=311', 'data-household-card-cycle-ui-v81');
   injectClassic('./dashboard-bank-v81.js?v=273', 'data-household-dashboard-bank-v81');
   // v86 augments the existing v75 editor; v94 normalizes the final amount policy.
   injectClassic('./card-event-consistency-v86.js?v=309', 'data-household-card-event-consistency-v86');

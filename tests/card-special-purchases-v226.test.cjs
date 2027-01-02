@@ -121,4 +121,15 @@ const mob=fs.readFileSync('mobile-interaction-v70.js','utf8'),desktop=fs.readFil
 assert.match(mob,/未反映の特別費予定（カード）/);
 assert.match(mob,/forecastBreakdown/);
 assert.match(desktop,/forecastBreakdown/);
+// The visible detail lists only addends. The monthly baseline is a separate reference.
+vm.runInContext(fs.readFileSync('card-cycle-ui-v81.js','utf8'),ctx);
+const detail=win.householdCardCycleUiV81.forecastBreakdown(item);
+const addends=[...detail.matchAll(/<div class="row" data-v81-bill-term><span>[^<]+<\/span><b>([^<]+)<\/b>/g)]
+  .map(match=>Number(match[1].replace(/[^0-9]/g,'')));
+assert.equal(addends.length,4);
+assert.equal(addends.reduce((sum,amount)=>sum+amount,0),Math.abs(item.amount));
+assert.match(detail,/data-v81-bill-reference><div>参考　通常利用の月額目安/);
+assert.ok(!detail.slice(detail.indexOf('data-v81-bill-terms'),detail.indexOf('data-v81-bill-reference')).includes('月額目安'));
+const withAdjustment={...item,amount:item.amount-5000,override_adjustment_total:5000};
+assert.match(win.householdCardCycleUiV81.forecastBreakdown(withAdjustment),/data-v81-bill-term><span>月別補正の差額/);
 console.log('CARD_SPECIAL_PURCHASE_FORECAST_V226_PASS');

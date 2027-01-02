@@ -45,7 +45,7 @@
   function isBonusEvent(e){
     if(Number(e?.amount)<=0)return false;
     const s=norm(`${e?.name||''} ${e?.type||''} ${e?.future_kind||''} ${e?.note||''}`);
-    return /BONUS|ボーナス|賞与|期末勤勉|勤勉手当/.test(s);
+    return !/金利|利息|INTEREST/.test(s) && /BONUS|ボーナス|賞与|期末勤勉|勤勉手当/.test(s);
   }
   function bonusEvents(st){return (st.events||[]).filter(isBonusEvent)}
   function bankBonusExplicit(t,st){
@@ -67,6 +67,46 @@
     return k==='INCOME_SALARY'||/給与|俸給|SALARY/.test(n)
   }
   function dateDistance(a,b){const x=new Date(String(a||'')+'T12:00:00'),y=new Date(String(b||'')+'T12:00:00');return Number.isNaN(x.getTime())||Number.isNaN(y.getTime())?999:Math.abs(Math.round((x-y)/86400000))}
+  function forecastBonusRows(st, rows, from, to) {
+    const plans = st.bonusPlans || [];
+    const recordedDates = (st.cashTransactions || [])
+      .filter(tx => bankBonusExplicit(tx, st)).map(tx => String(tx.date || ''));
+    const matchesDeposit = date => recordedDates.some(d => dateDistance(d, date) <= 7);
+    const output = rows.filter(row => {
+      if (!isBonusEvent(row)) return true;
+      const eventId = String(row.parent_event_id || row.id || '');
+      const paidPlan = eventId && plans.some(p => p.actual_transaction_id &&
+        String(p.source_event_id || '') === eventId && dateDistance(p.actual_date, row.date) <= 10);
+      return !paidPlan && !matchesDeposit(row.date);
+    });
+    const plannedRows = output.filter(isBonusEvent);
+    for (const plan of plans) {
+      const date = String(plan.date || ''), amount = Number(plan.expected_amount);
+      if (plan.autoCreated || plan.actualOnly || plan.source_event_id || plan.actual_transaction_id ||
+          Number(plan.actual_amount) > 0 || !plan.id || !Number.isFinite(amount) || amount <= 0 ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < from || date > to || matchesDeposit(date)) continue;
+      if (plannedRows.some(row => dateDistance(row.date, date) <= 7 &&
+          (Number(row.amount) === amount || norm(row.name) === norm(plan.name)))) continue;
+      const row = {
+        id: `bonus-plan:${plan.id}`, date, name: plan.name || '賞与',
+        amount, type: 'INCOME_BONUS', source: 'bonus_plan_v58', generated: true,
+        future_kind: 'INCOME', economic_type: 'INCOME', certainty: 'ESTIMATED', estimated: true
+      };
+      output.push(row);
+      plannedRows.push(row);
+    }
+    return output.sort((a,b) => String(a.date || '').localeCompare(String(b.date || '')));
+  }
+
+  if (typeof generated === 'function') {
+    const previous = generated;
+    generated = function generatedWithBonuses(days = 90) {
+      const from = new Date(), to = new Date(from);
+      to.setDate(to.getDate() + Number(days));
+      return forecastBonusRows(stateNow(), previous(days), iso(from), iso(to));
+    };
+  }
+
   function syncActualBonusPlans(st){
     ensureShape(st);
     let changed=false;
@@ -91,8 +131,12 @@
     const eligible=(p,x)=>{
       const pm=String(p.date||'').slice(0,7);
       if(!pm||String(x.t.date||'').slice(0,7)!==pm)return false;
-      const dist=dateDistance(p.date,x.t.date);
-      return bankBonusExplicit(x.t,st)||(salaryLikeDeposit(x.t)&&dist<=10);
+      if (bankBonusExplicit(x.t,st)) return true;
+      const salaryDay = Math.min(31, Math.max(1, Number(st.settings?.salaryDay) || 18));
+      const salaryDate = `${pm}-${String(salaryDay).padStart(2,'0')}`;
+      return salaryLikeDeposit(x.t) && dateDistance(p.date,x.t.date)<=3 &&
+        dateDistance(salaryDate,x.t.date)>3 &&
+        Number(x.t.amount)>=Number(p.expected_amount||0)*0.5;
     };
     const apply=(p,hit)=>{
       const patch={
@@ -247,6 +291,6 @@
   function syncAndRender(){const st=stateNow();ensureShape(st);const planned=syncAutoPlans(st),actual=syncActualBonusPlans(st);if(planned||actual){persist(st,actual?'ボーナス実入金反映':'ボーナス予定連動更新');return}renderAll()}
   function queue(){clearTimeout(timer);timer=setTimeout(syncAndRender,100)}
   function boot(){const st=stateNow();ensureShape(st);if(st.bonusPlans.length)writeGuard(st,'v58-boot');ensurePlanModal();ensureAllocModal();syncAndRender();const body=$('eventsBody');if(body){new MutationObserver(queue).observe(body,{childList:true,subtree:true})}document.addEventListener('click',e=>{if(e.target.closest?.('[data-page="cashflow"],[data-page="dashboard"]'))setTimeout(syncAndRender,0)});window.addEventListener('focus',queue);window.renderBonusAllocationV58=renderAll}
-  window.householdBonusAllocationV58={syncActualBonusPlans,planMetrics,bankBonusExplicit,salaryLikeDeposit,annualBonusReality,actualBonusByYm};
+  window.householdBonusAllocationV58={syncActualBonusPlans,planMetrics,bankBonusExplicit,salaryLikeDeposit,annualBonusReality,actualBonusByYm,isBonusEvent,forecastBonusRows};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else setTimeout(boot,0);
 })();

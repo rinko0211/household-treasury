@@ -72,6 +72,7 @@
         <span class="tiny">手当は2027年2月の給与支給日から毎月累積。保険金は1回だけ加算（既存予定は二重計上しません）。</span>
       </div>
       <div class="tiny" id="cashflowScenarioLegendV274" style="margin-top:6px"><b style="color:#7dd3fc">━━ 現状（保険金・手当なし）</b>　<b style="color:#4ade80">┅┅ 単身赴任手当（毎月累積）</b>　<b style="color:#e879f9">━━ 単身赴任手当＋保険金（1回）</b></div>
+      <div class="tiny" id="cashflowChartBonusDates" style="margin-top:8px"></div>
       <div id="cashflowChartPlotV21" style="position:relative;min-height:440px;margin-top:8px"></div>
       <div class="tiny" style="margin-top:8px">横軸は予定イベント順です。同日に複数予定があっても1イベントずつ横へ進みます。点をタップすると日付・内容・増減額・イベント後残高を確認できます。</div>`;
     let horizon=document.getElementById('forecastHorizon');
@@ -81,13 +82,15 @@
       horizon.innerHTML='<option value="30">30日</option><option value="60">60日</option><option value="90" selected>90日</option>';
       horizon.addEventListener('change',renderCashflowChart);
     }
-    let extended=[...horizon.options].find(option=>option.value==='180');
-    if(!extended){
-      extended=document.createElement('option');
-      extended.value='180';
-      horizon.appendChild(extended);
+    for (const [days, label] of [['180', '180日（約6か月）'], ['365', '1年（365日）']]) {
+      let option = [...horizon.options].find(item => item.value === days);
+      if (!option) {
+        option = document.createElement('option');
+        option.value = days;
+        horizon.appendChild(option);
+      }
+      option.textContent = label;
     }
-    extended.textContent='180日（約6か月）';
     card.querySelector('#cashflowChartHorizonControlV273').appendChild(horizon);
     grid.insertBefore(card,grid.firstChild);
   }
@@ -160,8 +163,17 @@
     if(!document.getElementById('cashflow')?.classList.contains('active'))return;
     ensureCashflowChart();
     const model=buildModel();
-    const tag=document.getElementById('cashflowChartHorizonV21');if(tag)tag.textContent=`${model.horizon}日予測`;
+    const tag=document.getElementById('cashflowChartHorizonV21');if(tag)tag.textContent=model.horizon===365?'1年予測':`${model.horizon}日予測`;
     const cap=document.getElementById('cashflowChartCaptionV21');if(cap)cap.textContent=`現在＋${model.f.rows.length}予定イベント`;
+    const bonuses = document.getElementById('cashflowChartBonusDates');
+    if (bonuses) {
+      const isBonus = window.householdBonusAllocationV58?.isBonusEvent ||
+        (r => r.type === 'INCOME_BONUS' && Number(r.amount) > 0);
+      const rows = model.f.rows.filter(isBonus);
+      bonuses.textContent = rows.length ?
+        '賞与予定　' + rows.map(row => `${row.date} ${fmtYen(row.amount)}`).join(' ／ ') :
+        'この期間の賞与予定はありません。';
+    }
     const a=document.getElementById('cashflowAllowanceV274'),ins=document.getElementById('cashflowInsuranceV274');
     if(a){a.value=allowance();if(!a.dataset.bound){a.dataset.bound='1';a.addEventListener('change',()=>{localStorage.setItem(allowanceKey,String(Math.max(0,Number(a.value)||0)));renderCashflowChart()})}}
     if(ins){ins.value=insurance();if(!ins.dataset.bound){ins.dataset.bound='1';ins.addEventListener('change',()=>{localStorage.setItem(insuranceKey,String(Math.max(0,Number(ins.value)||0)));renderCashflowChart()})}}

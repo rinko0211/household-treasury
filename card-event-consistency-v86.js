@@ -66,7 +66,7 @@
     box.innerHTML=`
       <div class="title" style="font-size:15px">現在の合計・整合性</div>
       <div class="row"><span>利用明細合計</span><b id="v86PurchaseTotal">—</b></div>
-      <div class="row"><span>未購入の特別費予定</span><b id="v86ScheduledTotal">—</b></div>
+      <div class="row"><span>未反映の特別費予定</span><b id="v86ScheduledTotal">—</b></div>
       <div class="row" id="v86BaselineRow"><span>月額標準額</span><b id="v86BaselineTotal">—</b></div>
       <div class="row"><span><b>現在の合計</b></span><b id="v86CurrentTotal">—</b></div>
       <label id="v86AutoWrap" style="display:flex;align-items:center;gap:7px;margin-top:8px"><input type="checkbox" id="v86AutoTotal" checked> 予測ルールから支払額を自動反映</label>
@@ -83,6 +83,11 @@
     else if(purchaseTitle) purchaseTitle.insertAdjacentElement('beforebegin',box);
     else modal.querySelector('.card[style*="position:fixed"]')?.appendChild(box);
     box.querySelector('#v86AutoTotal')?.addEventListener('change',()=>refresh(true));
+    modal.addEventListener('change',e=>{
+      if(e.target.id!=='v75OrdinaryProjectionOff')return;
+      const auto=$('v86AutoTotal'); if(auto)auto.checked=true;
+      refresh(true);
+    });
     modal.addEventListener('input',e=>{
       if(e.target.matches?.('[data-v75-pamount]')) refresh(true);
       if(e.target.id==='v75CardAmount' && e.isTrusted && meta?.kind==='ESTIMATE'){
@@ -99,16 +104,37 @@
     },0);
   }
 
+  function usageFromCycleRow() {
+    const edits = new Map([...document.querySelectorAll('#v75PurchaseRows [data-v75-detail-kind="purchase"]')]
+      .map(box => [box.dataset.v75Purchase, box.querySelector('[data-v75-pamount]')]));
+    let purchases = 0, special = 0;
+    for (const component of row.components.purchases) {
+      const input = edits.get(component.id);
+      const delta = input && input.value !== input.defaultValue ? Number(input.value) - Number(input.defaultValue) : 0;
+      const amount = Math.max(0, component.amount + (Number.isFinite(delta) ? delta : 0));
+      purchases += amount;
+      if (component.special) special += amount;
+    }
+    return {purchases, special};
+  }
+
   function refresh(syncAmount){
     if(!meta)return;
-    const st=stateNow(),c=cardMaster(st,meta.card),purchases=purchaseTotalFromDom(),scheduled=meta.kind==='ESTIMATE'?
+    const cycle = window.householdCardCycleV81;
+    const isCycleEstimate = meta.kind === 'ESTIMATE' && row?.remaining_ordinary_total != null && cycle?.projectFullBill;
+    const cycleUsage = isCycleEstimate ? usageFromCycleRow() : null;
+    const st=stateNow(),c=cardMaster(st,meta.card),purchases=cycleUsage?.purchases ?? purchaseTotalFromDom(),scheduled=meta.kind==='ESTIMATE'?
       (row?.components?.scheduled||[]).filter(x=>x.planned_type==='SPECIAL').reduce((n,x)=>n+Math.abs(Number(x.amount)||0),0):
       scheduledTotal(row),baseline=baselineFor(c,meta);
     const usage=purchases+scheduled;
     // The card master covers ordinary purchases only. Special purchases and
     // unposted special plans are extra, even when they exceed the master.
     const postedSpecial=meta.kind==='ESTIMATE'?Math.min(purchases,Math.max(0,Number(row?.posted_special_total)||0)):0;
-    const computed=meta.kind==='ESTIMATE'?forecastTotal(c,purchases-postedSpecial,baseline)+postedSpecial+scheduled:usage;
+    const noOrdinary = $('v75OrdinaryProjectionOff')?.checked === true;
+    const computed = cycleUsage ?
+      cycle.projectFullBill(purchases, cycleUsage.special, scheduled, baseline,
+        noOrdinary ? {ordinary_projection_disabled:true} : null).total :
+      meta.kind === 'ESTIMATE' ? forecastTotal(c, purchases-postedSpecial, baseline)+postedSpecial+scheduled : usage;
     if($('v86PurchaseTotal'))$('v86PurchaseTotal').textContent=yen(purchases);
     if($('v86ScheduledTotal'))$('v86ScheduledTotal').textContent=yen(scheduled);
     if($('v86BaselineTotal'))$('v86BaselineTotal').textContent=baseline?yen(baseline):'—';
@@ -135,7 +161,9 @@
     row=sourceRow(meta);
     setTimeout(()=>{
       const box=ensureSummary(); if(!box)return;
-      const auto=$('v86AutoTotal'); if(auto)auto.checked=meta.kind==='ESTIMATE';
+      const auto=$('v86AutoTotal');
+      const dynamic = row?.ordinary_projection_disabled && row.override_adjustment_total === 0;
+      if(auto)auto.checked=meta.kind==='ESTIMATE'&&(!row?.card_cashflow_override||dynamic);
       refresh(true);
     },0);
   }

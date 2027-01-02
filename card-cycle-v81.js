@@ -34,7 +34,18 @@
   }
   function paymentDateForSpend(card,date){const ym=billingMonthForDate(date,closingDayValue(card),1),day=settlementDayValue(card);return ym&&day?dateFor(ym,day):''}
 
-  const pure={canonicalCard,sameCard,closingDayValue,settlementDayValue,billingMonthForDate,paymentDateForSpend,addMonths,dateFor};
+  function projectFullBill(known, postedSpecial, planned, baseline, override) {
+    const ordinary = Math.max(0, known - postedSpecial);
+    const hasOverride = override != null;
+    const useOrdinaryBudget = !hasOverride ||
+      (!override.ordinary_projection_disabled && postedSpecial + planned > 0);
+    const remainingOrdinary = useOrdinaryBudget ? Math.max(0, baseline - ordinary) : 0;
+    const subtotal = known + planned + remainingOrdinary;
+    const total = Math.max(subtotal, Number(override?.amount) || 0);
+    return {ordinary, remainingOrdinary, adjustment: total - subtotal, total};
+  }
+
+  const pure={canonicalCard,sameCard,closingDayValue,settlementDayValue,billingMonthForDate,paymentDateForSpend,addMonths,dateFor,projectFullBill};
   if(typeof module!=='undefined'&&module.exports)module.exports=pure;
   if(!root)return;
   if(root.__cardCycleV81)return;root.__cardCycleV81=true;
@@ -44,7 +55,6 @@
   const routeOf=m=>String(m?.paymentRoute||m?.payment_route||'DIRECT').toUpperCase();
   const baselineOf=c=>root.householdPlanningV79?.baselineOf?.(c)||0;
   const forecastMode=c=>root.householdPlanningV79?.forecastMode?.(c)||'COMPONENTS';
-  const forecastAmountForCard=(c,components)=>root.householdPlanningV79?.forecastAmountForCard?.(c,components)??Math.max(baselineOf(c),Math.max(0,Number(components)||0));
   const estimateKey=(card,ym)=>`ESTIMATE|${norm(card)}|${ym}`;
 
   function activeCards(st){return (st.masters?.cards||[]).filter(c=>c.active!==false)}
@@ -91,9 +101,13 @@
     if(cad==='ANNUAL'){if(Number(m.lastPaidYear)>=Number(String(ym).slice(0,4)))return false;return Number(m.dueMonth||m.paymentMonth||m.annualMonth||m.month)===month}
     return false;
   }
+  const isDonationBudget = m => String(m?.cadence || '').toUpperCase() === 'ANNUAL' &&
+    /ふるさと納税|FURUSATO/i.test(String(m?.name || ''));
+
   function linkedToMaster(p,m){
-    if(String(p?.fixed_expense_master_id||'')&&String(p.fixed_expense_master_id)===String(m?.id||''))return true;
+    if (p?.fixed_expense_master_id) return String(p.fixed_expense_master_id) === String(m?.id || '');
     const a=norm(p?.merchant_raw||p?.merchant_normalized||''),b=norm(m?.name||'');
+    if (isDonationBudget(m) && /ふるさと納税|ふるさとチョイス|さとふる|ふるなび|FURUSATO|SATOFULL/.test(a)) return true;
     if(String(m?.cadence||'').toUpperCase()==='ONCE')return !!a&&a===b&&purchaseAmount(p)===Math.abs(Number(m.amount)||0)&&String(p.purchase_date||'')===String(m.plannedDate||'');
     if(a&&b&&(a===b||a.includes(b)||b.includes(a)))return true;
     // Retailer names differ from appliance descriptions. Only match an
@@ -106,6 +120,23 @@
     return target>=20000&&amt>0&&Math.abs(amt-target)<=Math.max(2000,target*0.1)&&days<=45&&
       String(p.category||'')===String(m.category||'')&&!!p.category;
   }
+  function remainingSpecialAmount(entry, purchases) {
+    const matches = purchases.filter(p => linkedToMaster(p, entry.master));
+    if (!matches.length) return entry.amount;
+    // The annual donation budget can be fulfilled by several separate charges.
+    // For a single purchase, a linked charge still replaces the entire plan.
+    if (!isDonationBudget(entry.master)) return 0;
+    const imported = matches.reduce((total, p) => total + purchaseAmount(p), 0);
+    return Math.max(0, entry.amount - imported);
+  }
+
+  function isPostedSpecial(p, scheduled) {
+    const scope = String(p.spending_class || p.expense_scope || p.ordinary_or_special || '').toUpperCase();
+    return scheduled.some(entry => linkedToMaster(p, entry.master)) || scope === 'SPECIAL' ||
+      ((!scope || scope === 'UNKNOWN' || scope === 'UNCLASSIFIED') &&
+        /^\d{4}-(WINTER|SPRING)$/.test(String(p.bonus_period_v241 || '')));
+  }
+
   function rangeFor(days,fromDate){const from=/^\d{4}-\d{2}-\d{2}$/.test(String(fromDate||''))?String(fromDate):isoDate(new Date()),d=new Date(`${from}T12:00:00`);d.setDate(d.getDate()+Math.max(0,Number(days)||0));return{from,to:isoDate(d)}}
 
   function scheduledForCard(st,card,range){
@@ -154,20 +185,46 @@
         if(defaultDate<range.from||defaultDate>range.to)continue;
         if(dueDates.length>1)warnings.push({card:card.name,reason:'請求予定日が複数あります',billing_month:ym});
         if(purchases.some(p=>p.cardStatementV301)&&root.householdCardStatementV301?.bankMatch(st,card,defaultDate))continue;
-        const known=purchases.reduce((a,p)=>a+purchaseAmount(p),0),
-          sched=(scheduled.get(ym)||[]).filter(s=>!purchases.some(p=>linkedToMaster(p,s.master))),
-          scheduledTotal=sched.reduce((a,s)=>a+s.amount,0),o=manualOverride(st,card.name,ym),exactD=false;
-        // The configured baseline is a floor for *posted* purchases. Explicit
-        // scheduled annual SPECIAL buys are incremental planned exposure.
-        // A monthly correction may raise the floor but cannot cap usage.
-        const postedSpecial=purchases.filter(p=>(scheduled.get(ym)||[]).some(s=>linkedToMaster(p,s.master))||String(p.spending_class||p.expense_scope||p.ordinary_or_special||'').toUpperCase()==='SPECIAL'||/^\d{4}-(WINTER|SPRING)$/.test(String(p.bonus_period_v241||''))).reduce((a,p)=>a+purchaseAmount(p),0);
-        const projectedTotal=Math.max(known-postedSpecial,base)+postedSpecial+scheduledTotal;
-        // A monthly override is a full bill, including special purchases.
-        // Preserve the ordinary baseline plus special exposure when either is
-        // planned or posted; elapsed ordinary-only corrections may be lower.
-        let amount=o?Math.max(known,Math.max(0,Number(o.amount)||0),
-          postedSpecial+scheduledTotal>0?projectedTotal:0):projectedTotal;if(amount<=0)continue;
-        rows.push({id:`card-estimate:v81:${norm(card.name)}:${ym}`,date:o?.date||defaultDate,name:`${card.name} 見込請求`,amount:-amount,type:'CARD_ESTIMATE',source:'card_estimate_v81',generated:true,record_kind:'FORECAST_EVENT',economic_type:'TRANSFER',estimated:true,card:card.name,billing_month:ym,known_purchase_total:known,scheduled_fixed_total:scheduledTotal,planned_special_total:scheduledTotal,posted_special_total:postedSpecial,component_count:purchases.length+sched.length,components:{purchases:purchases.map(p=>({name:p.merchant_raw||'カード利用',amount:purchaseAmount(p)})),scheduled:sched.map(s=>({name:s.master.name||'特別費予定',amount:s.amount,spend_date:s.spendDate,payment_date:s.payDate,master_id:s.master.id,planned_type:'SPECIAL'}))},baseline_amount:useBaseline?base:0,forecast_method:o?'MANUAL_OVERRIDE':exactD?'D_CARD_STANDARD_EXACT_V91':useBaseline?'BASELINE_CYCLE_V81':'COMPONENTS_CYCLE_V81',baseline_floor_applied:useBaseline&&!o&&!exactD&&amount===base,baseline_exact_applied_v91:exactD&&!o,card_cashflow_override:!!o,card_cashflow_override_id:o?.id||null,closing_day:closingDayValue(card),settlement_day:settleDay});
+        const known = purchases.reduce((sum, p) => sum + purchaseAmount(p), 0);
+        const planned = scheduled.get(ym) || [];
+        const sched = planned.map(entry => ({...entry, amount: remainingSpecialAmount(entry, purchases)}))
+          .filter(entry => entry.amount > 0);
+        const scheduledTotal = sched.reduce((sum, entry) => sum + entry.amount, 0);
+        const purchaseComponents = purchases.map(p => ({
+          id: String(p.purchase_id || p.id || ''),
+          name: p.merchant_raw || 'カード利用',
+          amount: purchaseAmount(p),
+          special: isPostedSpecial(p, planned)
+        }));
+        const postedSpecial = purchaseComponents.reduce((sum, p) => sum + (p.special ? p.amount : 0), 0);
+        const o = manualOverride(st, card.name, ym);
+        const projection = projectFullBill(known, postedSpecial, scheduledTotal, base, o);
+        const {ordinary, remainingOrdinary, adjustment, total: amount} = projection;
+        if (amount <= 0) continue;
+        const closeDay = closingDayValue(card);
+        rows.push({
+          id: `card-estimate:v81:${norm(card.name)}:${ym}`, date: o?.date || defaultDate,
+          name: `${card.name} 見込請求`, amount: -amount, type: 'CARD_ESTIMATE', source: 'card_estimate_v81',
+          generated: true, record_kind: 'FORECAST_EVENT', economic_type: 'TRANSFER', estimated: true,
+          card: card.name, billing_month: ym,
+          known_purchase_total: known, known_ordinary_total: ordinary, posted_special_total: postedSpecial,
+          remaining_ordinary_total: remainingOrdinary, override_adjustment_total: adjustment,
+          ordinary_projection_disabled: o?.ordinary_projection_disabled === true,
+          scheduled_fixed_total: scheduledTotal, planned_special_total: scheduledTotal,
+          component_count: purchaseComponents.length + sched.length,
+          components: {
+            purchases: purchaseComponents,
+            scheduled: sched.map(s => ({
+              name: s.master.name || '特別費予定', amount: s.amount, spend_date: s.spendDate,
+              payment_date: s.payDate, master_id: s.master.id, planned_type: 'SPECIAL'
+            }))
+          },
+          baseline_amount: base, forecast_method: o ? 'MANUAL_OVERRIDE' : useBaseline ? 'BASELINE_CYCLE_V81' : 'COMPONENTS_CYCLE_V81',
+          baseline_floor_applied: useBaseline && !o && amount === base,
+          card_cashflow_override: !!o, card_cashflow_override_id: o?.id || null,
+          closing_day: closeDay, closing_date: closeDay ? dateFor(addMonths(ym, -1), closeDay) : '',
+          settlement_day: settleDay
+        });
       }
     }
     rows.sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.name).localeCompare(String(b.name),'ja'));return{rows,warnings};
@@ -186,8 +243,10 @@
           const date=dateFor(ym,masterDay(m)),payDate=paymentDateForSpend(card,date);
           if(date<range.from||date>range.to||!payDate)continue;
           const key=String(m.id)+'|'+ym;if(seen.has(key))continue;seen.add(key);
-          if(knownForCard(st,card,payDate.slice(0,7)).some(p=>linkedToMaster(p,m)))continue;
-          out.push({id:String(m.id),name:String(m.name||'特別費予定'),amount:Math.abs(Number(m.amount)||0),
+          const amount = remainingSpecialAmount({master:m, amount:Math.abs(Number(m.amount)||0)},
+            knownForCard(st,card,payDate.slice(0,7)));
+          if (amount <= 0) continue;
+          out.push({id:String(m.id),name:String(m.name||'特別費予定'),amount,
             spend_date:date,payment_date:payDate,card:card.name,billing_month:payDate.slice(0,7),planned_type:'SPECIAL'});
         }
       }

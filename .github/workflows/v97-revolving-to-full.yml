@@ -27,12 +27,8 @@ jobs:
           node --check revolving-to-full-v97.js
           node --check card-cycle-ui-v81.js
           node --check sync-state-sanitizer-v22.js
-          grep -Fq "revolving-to-full-v97.js?v=97" sync-state-sanitizer-v22.js
-          grep -Fq "revolving-to-full-v97.js?v=97" sw.js
-          grep -Fq "card-cycle-ui-v81.js?v=97" sync-state-sanitizer-v22.js
+          node tests/ci-current-assets-v180.cjs revolving-to-full-v97.js card-cycle-ui-v81.js
           grep -Fq "const desired=draft||persisted" card-cycle-ui-v81.js
-          grep -Fq 'household-treasury-v97-revolving-to-full' sw.js
-
       - name: Verify JAL and DC payoff boundary becomes full-payment forecast
         shell: bash
         run: |
@@ -50,12 +46,13 @@ jobs:
                 {id:'jal',name:'JALカード',active:true,paymentMode:'REVOLVING',revolvingBalance:210000,revolvingMonthlyPayment:50000,closingDay:15,settlementDay:10},
                 {id:'dc',name:'DCカード',active:true,paymentMode:'REVOLVING',revolvingBalance:60000,revolvingMonthlyPayment:50000,closingDay:15,settlementDay:10}
               ],
-              fixedExpenses:[
-                {id:'jal-annual',name:'JAL年払い',active:true,forecastEnabled:true,paymentRoute:'CARD',paymentCard:'JALカード',cadence:'ANNUAL',dueMonth:3,dueDay:1,amount:120000},
-                {id:'dc-annual',name:'DC年払い',active:true,forecastEnabled:true,paymentRoute:'CARD',paymentCard:'DCカード',cadence:'ANNUAL',dueMonth:12,dueDay:1,amount:80000}
-              ]
+              fixedExpenses:[]
             },
-            purchaseEvents:[],cardSettlements:[],cardCashflowOverrides:[],masterOccurrenceOverrides:[]
+            purchaseEvents:[
+              {card:'JALカード',purchase_date:'2027-03-01',billing_month:'2027-04',original_amount:120000},
+              {card:'DCカード',purchase_date:'2026-12-01',billing_month:'2027-01',original_amount:80000},
+              {card:'DCカード',purchase_date:'2026-10-01',billing_month:'2026-11',original_amount:80000}
+            ],cardSettlements:[],cardCashflowOverrides:[],masterOccurrenceOverrides:[]
           };
           const window={
             getTreasuryStateRaw:()=>state,getTreasuryState:()=>state,

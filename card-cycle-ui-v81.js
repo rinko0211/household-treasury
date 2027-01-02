@@ -3,6 +3,24 @@
   const $=id=>document.getElementById(id),stateNow=()=> (window.getTreasuryStateRaw||window.getTreasuryState)?.()||{},cycle=()=>window.householdCardCycleV81;
   let timer=null;
 
+  function forecastBreakdown(row) {
+    if (row?.remaining_ordinary_total == null) return '';
+    const yen = n => new Intl.NumberFormat('ja-JP', {style:'currency',currency:'JPY'}).format(Number(n) || 0);
+    const line = (label, amount) => `<div class="row"><span>${label}</span><b>${yen(amount)}</b></div>`;
+    const closing = /^\d{4}-\d{2}-\d{2}$/.test(row.closing_date || '') ? `締め日 ${row.closing_date}。 ` : '';
+    const note = row.ordinary_projection_disabled ?
+      'この月は通常利用の残り見込みを加えていません。' :
+      '通常利用は、取込済みの分だけ月額標準から差し引きます。締め日後も、未反映の明細があり得るため、請求が確認できるまで残り見込みを保持します。';
+    return line('見込請求額（現金引落）', Math.abs(row.amount)) +
+      line('月額標準（通常利用の目安）', row.baseline_amount) +
+      line('取込済みの通常利用', row.known_ordinary_total) +
+      line('取込済みの特別費', row.posted_special_total) +
+      line('残りの通常利用見込み', row.remaining_ordinary_total) +
+      line('未反映の特別費予定', row.planned_special_total) +
+      (row.override_adjustment_total > 0 ? line('月別補正の差額', row.override_adjustment_total) : '') +
+      `<div class="tiny" style="margin-top:8px">${closing}${note}</div>`;
+  }
+
   function cardById(id){return (stateNow().masters?.cards||[]).find(c=>String(c.id)===String(id))||null}
   function augmentCards(){
     const root=$('unifiedCardsV77');if(!root)return;
@@ -43,5 +61,5 @@
   document.addEventListener('change',e=>{if(e.target.closest?.('[data-v48-fixed]')||e.target.closest?.('[data-v77-card]'))schedule(120)},false);
   window.addEventListener('treasury:pagechange',e=>{if(e?.detail?.page==='settings')schedule(160)});window.addEventListener('pageshow',()=>schedule(220));
   const prev=window.replaceTreasuryState;if(typeof prev==='function'&&!window.__cardCycleUiReplaceV81){window.__cardCycleUiReplaceV81=true;window.replaceTreasuryState=function(n){const r=prev(n);schedule(180);return r}}
-  setTimeout(()=>schedule(260),0);window.householdCardCycleUiV81={render,augmentCards,repairPaymentCardSelects};
+  setTimeout(()=>schedule(260),0);window.householdCardCycleUiV81={render,augmentCards,repairPaymentCardSelects,forecastBreakdown};
 })();

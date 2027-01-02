@@ -39,8 +39,8 @@
   function planRows(){try{return window.householdCardForecastV49?.(180)?.rows||[]}catch{return[]}}
   function detailFromForecast(meta){
     const r=planRows().find(x=>sameCard(x.card,meta.card)&&String(x.billing_month||'')===String(meta.ym)&&(meta.kind!=='REVOLVING'||String(x.type||'')==='CARD_REVOLVING_PAYMENT'));if(!r)return null;
-    const items=[...(r.components?.purchases||[]).map(x=>({name:x.name||'カード利用',amount:Number(x.amount)||0,meta:'利用明細'})),...(r.components?.scheduled||[]).map(x=>({name:x.name||'固定費予定',amount:Number(x.amount)||0,meta:'未実績のカード固定費'}))];
-    return{kind:String(r.type||'')==='CARD_REVOLVING_PAYMENT'?'REVOLVING':'ESTIMATE',card:r.card,ym:r.billing_month,total:Math.abs(Number(r.amount)||0),known:Number(r.known_purchase_total)||0,scheduled:Number(r.scheduled_fixed_total)||0,balance:r.revolving_balance,items};
+    const items=[...(r.components?.purchases||[]).map(x=>({name:x.name||'カード利用',amount:Number(x.amount)||0,meta:x.special?'取込済みの特別費':'利用明細'})),...(r.components?.scheduled||[]).map(x=>({name:x.name||'固定費予定',amount:Number(x.amount)||0,meta:x.planned_type==='SPECIAL'?'未反映の特別費予定':'未実績のカード固定費'}))];
+    return{kind:String(r.type||'')==='CARD_REVOLVING_PAYMENT'?'REVOLVING':'ESTIMATE',card:r.card,ym:r.billing_month,total:Math.abs(Number(r.amount)||0),known:Number(r.known_purchase_total)||0,scheduled:Number(r.scheduled_fixed_total)||0,balance:r.revolving_balance,forecastRow:r,items};
   }
   function detailActual(meta){
     const st=stateNow(),s=(st.cardSettlements||[]).find(x=>sameCard(x.card,meta.card)&&String(x.due_date||'').slice(0,7)===String(meta.ym));if(!s)return null;
@@ -53,6 +53,10 @@
   function detailHtml(d){
     if(!d)return'<div class="muted">詳細を取得できませんでした。</div>';
     if(d.kind==='REVOLVING')return`<div class="row"><span>次回リボ返済</span><b>${yen(d.total)}</b></div><div class="row"><span>取込済み利用</span><b>${yen(d.known)}</b></div><div class="row"><span>未実績固定費</span><b>${yen(d.scheduled)}</b></div>${d.balance!==null&&d.balance!==undefined?`<div class="row"><span>現在リボ残高</span><b>${yen(d.balance)}</b></div>`:''}<div class="note" style="margin-top:7px">元本・手数料は取得できない限り推測しません。</div>${itemsHtml(d.items)}`;
+    if(d.kind==='ESTIMATE'){
+      const breakdown = window.householdCardCycleUiV81?.forecastBreakdown?.(d.forecastRow);
+      if (breakdown) return breakdown + `<div class="tiny" style="margin:8px 0 4px">明細と予定 ${d.items.length}件</div>${itemsHtml(d.items)}`;
+    }
     if(d.kind==='ESTIMATE')return`<div class="row"><span>見込請求額</span><b>${yen(d.total)}</b></div><div class="row"><span>取込済み利用</span><b>${yen(d.known)}</b></div><div class="row"><span>未実績固定費</span><b>${yen(d.scheduled)}</b></div>${itemsHtml(d.items)}`;
     return`<div class="row"><span>確定請求額</span><b>${yen(d.total)}</b></div>${itemsHtml(d.items)}`;
   }

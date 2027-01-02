@@ -25,7 +25,7 @@
   function applyOverrideRows(rows){
     const st=stateNow(),map=new Map(overrides(st).map(o=>[o.key,o]));
     return (rows||[]).map(r=>{
-      const m=metaOf(r);if(!m||m.kind==='ACTUAL')return r;const o=map.get(keyOf(m));if(!o)return r;
+      const m=metaOf(r);if(!m||m.kind==='ACTUAL'||(r.source==='card_estimate_v81'&&r.remaining_ordinary_total!=null))return r;const o=map.get(keyOf(m));if(!o)return r;
       return {...r,date:o.date||r.date,amount:-Math.abs(Number(o.amount)||0),card_cashflow_override:true,card_cashflow_override_id:o.id};
     });
   }
@@ -50,13 +50,16 @@
   function billingLineAmount(line){const billed=Number(line?.billed_amount);if(Number.isFinite(billed)&&billed!==0)return Math.abs(billed);return Math.abs(Number(line?.original_amount)||0)}
   function detailRowsFor(st,m){
     const rows=[];
-    (st.purchaseEvents||[]).forEach((p,i)=>{if(!sameCard(p.card,m.card)||String(p.billing_month||'')!==String(m.ym))return;rows.push({kind:'purchase',key:purchaseKey(p,i),date:p.purchase_date||'',merchant:p.merchant_raw||p.merchant_normalized||'カード利用',amount:Math.abs(Number(p.original_amount)||0),source:p.source_file||'',object:p})});
+    const card = (st.masters?.cards || []).find(c => c.active !== false && sameCard(c.name, m.card));
+    const matches = p => p.card_master_id && card ? String(p.card_master_id) === String(card.id) :
+      sameCard(window.householdCardCycleV81?.resolveCardName?.(p.card) || p.card, m.card);
+    (st.purchaseEvents||[]).forEach((p,i)=>{if(!matches(p)||String(p.billing_month||'')!==String(m.ym))return;rows.push({kind:'purchase',key:purchaseKey(p,i),date:p.purchase_date||'',merchant:p.merchant_raw||p.merchant_normalized||'カード利用',amount:Math.abs(Number(p.original_amount)||0),source:p.source_file||'',object:p})});
     (st.cardBillingLines||[]).forEach((line,i)=>{if(!sameCard(line.card,m.card)||String(line.billing_month||'')!==String(m.ym)||linkedPurchase(st,line))return;rows.push({kind:'billing',key:lineKey(line,i),date:line.purchase_date||'',merchant:line.merchant_raw||line.merchant_normalized||'カード明細',amount:billingLineAmount(line),source:line.source_file||'',object:line})});
     return rows.sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(a.merchant).localeCompare(String(b.merchant),'ja')).slice(0,120);
   }
 
   function ensureModal(){
-    if($('cardCashflowEditV75'))return;const m=document.createElement('div');m.id='cardCashflowEditV75';m.hidden=true;m.style.display='none';m.innerHTML=`<div data-v75-close style="position:fixed;inset:0;background:#0009;z-index:12300"></div><div class="card" style="position:fixed;z-index:12301;left:50%;top:50%;transform:translate(-50%,-50%);width:min(95vw,620px);max-height:92vh;overflow:auto"><div class="title" id="v75CardEditTitle">カードCash Flowを編集</div><div class="note" id="v75CardEditNote" style="margin-bottom:10px">この月だけ補正します。カードマスターの金額は変更しません。</div><div class="form" style="grid-template-columns:1fr 1fr"><div class="field"><label>カード</label><input id="v75CardName" readonly></div><div class="field"><label>対象月</label><input id="v75CardMonth" readonly></div><div class="field"><label>支払日</label><input id="v75CardDate" type="date"></div><div class="field"><label>Cash Flow支払額</label><input id="v75CardAmount" type="number" min="0" inputmode="numeric"></div></div><details id="v75PurchaseDetails" style="margin-top:14px"><summary style="cursor:pointer"><b>明細の編集を表示 / 非表示</b> <span class="tiny" id="v75PurchaseCount"></span></summary><div class="title" style="margin-top:12px">利用明細（支出実績）</div><div class="tiny" style="margin-bottom:7px">利用日は支出実績の日付です。最近取り込んだ請求行だけ存在する場合もここに表示します。</div><div id="v75PurchaseRows"></div></details><div class="controls" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn" data-v75-save>この月だけ保存</button><button type="button" class="btn secondary" data-v75-reset>月補正を解除</button><button type="button" class="btn secondary" data-v75-close>キャンセル</button></div></div>`;document.body.appendChild(m);m.addEventListener('click',onModalClick)}
+    if($('cardCashflowEditV75'))return;const m=document.createElement('div');m.id='cardCashflowEditV75';m.hidden=true;m.style.display='none';m.innerHTML=`<div data-v75-close style="position:fixed;inset:0;background:#0009;z-index:12300"></div><div class="card" style="position:fixed;z-index:12301;left:50%;top:50%;transform:translate(-50%,-50%);width:min(95vw,620px);max-height:92vh;overflow:auto"><div class="title" id="v75CardEditTitle">カードCash Flowを編集</div><div class="note" id="v75CardEditNote" style="margin-bottom:10px">この月だけ補正します。カードマスターの金額は変更しません。</div><div class="form" style="grid-template-columns:1fr 1fr"><div class="field"><label>カード</label><input id="v75CardName" readonly></div><div class="field"><label>対象月</label><input id="v75CardMonth" readonly></div><div class="field"><label>支払日</label><input id="v75CardDate" type="date"></div><div class="field"><label>Cash Flow支払額</label><input id="v75CardAmount" type="number" min="0" inputmode="numeric"></div></div><label id="v75OrdinaryProjectionWrap" style="display:block;margin-top:10px"><input id="v75OrdinaryProjectionOff" type="checkbox"> この月は通常利用の残り見込みを加えない</label><div id="v75OrdinaryProjectionHint" class="tiny">明細が揃った段階で使えます。取込済み利用と未反映の特別費予定は引落見込みに残ります。</div><details id="v75PurchaseDetails" style="margin-top:14px"><summary style="cursor:pointer"><b>明細の編集を表示 / 非表示</b> <span class="tiny" id="v75PurchaseCount"></span></summary><div class="title" style="margin-top:12px">利用明細（支出実績）</div><div class="tiny" style="margin-bottom:7px">利用日は支出実績の日付です。最近取り込んだ請求行だけ存在する場合もここに表示します。</div><div id="v75PurchaseRows"></div></details><div class="controls" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn" data-v75-save>この月だけ保存</button><button type="button" class="btn secondary" data-v75-reset>月補正を解除</button><button type="button" class="btn secondary" data-v75-close>キャンセル</button></div></div>`;document.body.appendChild(m);m.addEventListener('click',onModalClick)}
   function show(){const m=$('cardCashflowEditV75');m.hidden=false;m.style.display='block'}
   function hide(){const m=$('cardCashflowEditV75');m.hidden=true;m.style.display='none';editMeta=null}
 
@@ -66,7 +69,12 @@
     const sourceRows=m.kind==='ACTUAL'?rowsNow():planNow(),r=sourceRows.find(x=>{const q=metaOf(x);return q&&q.kind===m.kind&&sameCard(q.card,m.card)&&q.ym===m.ym})||{};
     editMeta={...m};$('v75CardEditTitle').textContent=`${m.card} · ${m.ym} ${m.kind==='REVOLVING'?'リボ返済':m.kind==='ACTUAL'?'確定請求':'カード見込'}を編集`;
     $('v75CardEditNote').textContent=m.kind==='ACTUAL'?'確定請求そのものを補正します。カードマスターは変更しません。':'この月だけ支払日・支払額を補正します。カードマスターの毎月金額は変更しません。';
-    $('v75CardName').value=m.card;$('v75CardMonth').value=m.ym;$('v75CardDate').value=o?.date||actual?.due_date||r.date||'';$('v75CardAmount').value=String(Math.abs(Number(o?.amount??actual?.amount??r.amount)||0));
+    const estimateFromComponents = o?.ordinary_projection_disabled === true && Number(o.amount) === 0;
+    $('v75CardName').value=m.card;$('v75CardMonth').value=m.ym;$('v75CardDate').value=o?.date||actual?.due_date||r.date||'';$('v75CardAmount').value=String(Math.abs(Number((estimateFromComponents ? r.amount : o?.amount)??actual?.amount??r.amount)||0));
+    const showProjection = m.kind === 'ESTIMATE' && r.remaining_ordinary_total != null;
+    $('v75OrdinaryProjectionWrap').style.display = showProjection ? '' : 'none';
+    $('v75OrdinaryProjectionHint').hidden = !showProjection;
+    $('v75OrdinaryProjectionOff').checked = showProjection && o?.ordinary_projection_disabled === true;
     const details=detailRowsFor(st,m),host=$('v75PurchaseRows');if($('v75PurchaseDetails'))$('v75PurchaseDetails').open=false;if($('v75PurchaseCount'))$('v75PurchaseCount').textContent=`${details.length}件`;
     host.innerHTML=details.length?details.map(d=>`<div class="card" style="padding:9px;margin-top:7px" data-v75-purchase="${esc(d.key)}" data-v75-detail-kind="${esc(d.kind)}"><div class="tiny">${esc(d.source)}${d.kind==='billing'?' · 最近取込（請求行）':''}</div><div class="form" style="grid-template-columns:1fr 1fr;gap:7px;margin-top:5px"><div class="field"><label>利用日</label><input type="date" data-v75-pdate value="${esc(d.date)}"></div><div class="field"><label>${d.kind==='billing'?'当月請求額':'利用額'}</label><input type="number" min="0" inputmode="numeric" data-v75-pamount value="${Math.abs(Number(d.amount)||0)}"></div><div class="field" style="grid-column:1/-1"><label>利用先</label><input data-v75-pmerchant value="${esc(d.merchant)}"></div></div></div>`).join(''):'<div class="muted">この月に紐づく利用明細はありません。</div>';show()
   }
@@ -78,7 +86,16 @@
     if(editMeta.kind==='ACTUAL'){
       const s=actualSettlement(st,editMeta);if(!s)return alert('確定請求が見つかりません。');s.due_date=date;s.amount=Math.abs(amount);s.manual_cashflow_correction=true;s.updatedAt=new Date().toISOString();
     }else{
-      const key=keyOf(editMeta),now=new Date().toISOString();st.cardCashflowOverrides=overrides(st).filter(o=>o.key!==key);st.cardCashflowOverrides.push({id:`cardcf:${crypto.randomUUID()}`,key,kind:editMeta.kind,card:editMeta.card,billing_month:editMeta.ym,date,amount:Math.abs(amount),source:'MANUAL_MONTH_OVERRIDE',createdAt:now,updatedAt:now});
+      const key = keyOf(editMeta), now = new Date().toISOString();
+      const ordinaryOff = editMeta.kind === 'ESTIMATE' && $('v75OrdinaryProjectionOff').checked;
+      const componentEstimate = ordinaryOff && $('v86AutoTotal')?.checked;
+      st.cardCashflowOverrides = overrides(st).filter(o => o.key !== key);
+      st.cardCashflowOverrides.push({
+        id: `cardcf:${crypto.randomUUID()}`, key, kind: editMeta.kind, card: editMeta.card,
+        billing_month: editMeta.ym, date, amount: componentEstimate ? 0 : Math.abs(amount),
+        source: 'MANUAL_MONTH_OVERRIDE', createdAt: now, updatedAt: now,
+        ...(ordinaryOff ? {ordinary_projection_disabled: true} : {})
+      });
     }
     document.querySelectorAll('#v75PurchaseRows [data-v75-purchase]').forEach(box=>{const kind=box.dataset.v75DetailKind,key=box.dataset.v75Purchase,d=box.querySelector('[data-v75-pdate]')?.value||'',merchant=box.querySelector('[data-v75-pmerchant]')?.value.trim()||'',a=Number(box.querySelector('[data-v75-pamount]')?.value),now=new Date().toISOString();if(kind==='billing'){const line=findLineByKey(st,key);if(!line)return;if(d)line.purchase_date=d;if(merchant){line.merchant_raw=merchant;line.merchant_normalized=merchant}if(Number.isFinite(a)&&a>=0)line.billed_amount=Math.abs(a);line.manual_corrected_at=now;return}const p=findPurchaseByKey(st,key);if(!p)return;if(d)p.purchase_date=d;if(merchant){p.merchant_raw=merchant;p.merchant_normalized=merchant}if(Number.isFinite(a)&&a>=0)p.original_amount=Math.abs(a);p.manual_corrected_at=now;for(const line of linkedLines(st,p)){if(d)line.purchase_date=d;if(merchant){line.merchant_raw=merchant;line.merchant_normalized=merchant}if(Number.isFinite(a)&&a>=0)line.original_amount=Math.abs(a);line.manual_corrected_at=now}});
     persist(st,'カードCash Flowこの月だけ補正');hide()

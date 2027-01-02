@@ -81,8 +81,44 @@ assert.equal(win.householdCardBaselineFloorV94.normalizeRows(normalizedOverride)
 st.cardSettlements.push({card:'JAL/DC系',due_date:'2027-02-10',amount:601234});
 assert.equal(row('2027-02'),undefined,'settled bill takes precedence over estimate');
 assert.equal(api.baselinePreview(5).find(x=>x.card==='JAL/DC系').months.find(m=>m.ym==='2027-02').amount,601234);
-const mob=fs.readFileSync('mobile-interaction-v70.js','utf8'),desktop=fs.readFileSync('card-forecast-v49.js','utf8');
-assert.match(mob,/未購入の特別費予定（カード）/);
-assert.match(mob,/標準額を超える予測分/);
-assert.match(desktop,/未購入の特別費予定/);
+st.cardSettlements.length=0;
+st.cardCashflowOverrides.pop();
+st.purchaseEvents.push({
+ purchase_id:'tax-part-1',card:'JAL/DC系',purchase_date:'2026-12-30',billing_month:'2027-02',
+ original_amount:12000,spending_class:'SPECIAL',merchant_raw:'カード ふるさと納税'
+});
+let item=row('2027-02');
+assert.equal(item.amount,-670000,'Importing part of a planned donation does not change the amount reserved');
+assert.equal(item.known_ordinary_total,200000);
+assert.equal(item.posted_special_total,132000);
+assert.equal(item.remaining_ordinary_total,50000);
+assert.equal(item.planned_special_total,288000);
+assert.equal(item.components.scheduled.find(x=>x.master_id==='tax').amount,138000);
+assert.equal(api.plannedSpecialForHorizon(120).find(p=>p.id==='tax').amount,138000);
+st.purchaseEvents.push({
+ purchase_id:'tax-part-2',card:'JAL/DC系',purchase_date:'2026-12-31',billing_month:'2027-02',
+ original_amount:138000,spending_class:'SPECIAL',merchant_raw:'ふるさとチョイス'
+});
+assert.equal(row('2027-02').amount,-670000);
+assert.ok(!row('2027-02').components.scheduled.some(x=>x.master_id==='tax'));
+st.purchaseEvents.push({
+ purchase_id:'ordinary-tagged',card:'JAL/DC系',purchase_date:'2027-01-01',billing_month:'2027-02',
+ original_amount:30000,spending_class:'NORMAL',bonus_period_v241:'2026-WINTER'
+});
+item=row('2027-02');
+assert.equal(item.amount,-670000,'Imported ordinary spending consumes the existing floor');
+assert.equal(item.known_ordinary_total,230000,'Bonus allocation does not overwrite an explicit ordinary classification');
+assert.equal(item.remaining_ordinary_total,20000);
+assert.equal(item.posted_special_total,270000);
+st.cardCashflowOverrides.push({card:'JAL/DC系',kind:'ESTIMATE',billing_month:'2027-02',amount:400000,ordinary_projection_disabled:true});
+item=row('2027-02');
+assert.equal(item.amount,-650000,'Month-level omission removes only the unspent ordinary estimate');
+assert.equal(item.remaining_ordinary_total,0);
+assert.equal(win.householdCardBaselineFloorV94.normalizeRows([{...item,amount:-1}])[0].amount,-650000);
+assert.equal(row('2027-02',all()).amount,-650000);
+
+const mob=fs.readFileSync('mobile-interaction-v70.js','utf8'),desktop=fs.readFileSync('desktop-interaction-v69.js','utf8');
+assert.match(mob,/未反映の特別費予定（カード）/);
+assert.match(mob,/forecastBreakdown/);
+assert.match(desktop,/forecastBreakdown/);
 console.log('CARD_SPECIAL_PURCHASE_FORECAST_V226_PASS');

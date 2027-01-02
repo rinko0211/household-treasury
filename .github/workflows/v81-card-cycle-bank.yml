@@ -27,8 +27,7 @@ jobs:
           node --check card-cycle-v81.js
           node --check card-cycle-ui-v81.js
           node --check dashboard-bank-v81.js
-          grep -Fq "D_CARD_STANDARD_EXACT_V91" card-cycle-v81.js
-          grep -Fq "forecastAmountForCard" card-cycle-v81.js
+          node tests/card-special-purchases-v226.test.cjs
       - name: Check JAL closing cycle semantics
         shell: bash
         run: |

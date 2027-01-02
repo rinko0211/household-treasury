@@ -75,7 +75,7 @@ jobs:
                 {id:'rakuten',name:'楽天カード',active:true,paymentMode:'FULL'},
                 {id:'custom',name:'楽天カード サブ',active:true,paymentMode:'FULL',closingDay:15,settlementDay:8}
               ],
-              fixedExpenses:[{id:'rent-like',name:'10月1日の予定',active:true,forecastEnabled:true,paymentRoute:'CARD',paymentCard:'楽天カード',cadence:'MONTHLY',dueDay:1,amount:12345}]
+              fixedExpenses:[{id:'annual-special',name:'年払いの予定',active:true,forecastEnabled:true,paymentRoute:'CARD',paymentCard:'楽天カード',cadence:'ANNUAL',spending_class:'SPECIAL',dueMonth:Number(spendYm.slice(5)),dueDay:1,amount:12345}]
             },
             purchaseEvents:[],cardSettlements:[],cardCashflowOverrides:[]
           };

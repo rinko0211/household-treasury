@@ -36,7 +36,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq "Math.max(base,existing,components)" card-baseline-floor-v94.js
+          node tests/card-actual-floor-v225.test.cjs
+          node tests/card-special-purchases-v226.test.cjs
           grep -Fq "MANUAL_OVERRIDE" card-baseline-floor-v94.js
           grep -Fq "meaningfulActual" card-baseline-floor-v94.js
           grep -Fq "BASELINE_FLOOR_V94" card-baseline-floor-v94.js

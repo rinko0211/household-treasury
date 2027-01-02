@@ -55,6 +55,13 @@
     const st=stateNow(),out=[];
     for(const original of input||[]){
       const r={...original};
+      if (r.source === 'card_estimate_v81' && r.remaining_ordinary_total != null) {
+        // Legacy wrappers can substitute a flat baseline before this layer.
+        r.amount = -(r.known_purchase_total + r.planned_special_total +
+          r.remaining_ordinary_total + r.override_adjustment_total);
+        out.push(r);
+        continue;
+      }
       if(!isEstimate(r)){out.push(r);continue;}
       const c=cardMaster(st,r.card||String(r.name||'').replace(/\s*見込請求.*$/,''));
       if(!c||paymentMode(c)!=='FULL'||forecastMode(c)!=='BASELINE'||baselineOf(c)<=0){out.push(r);continue;}

@@ -17,6 +17,29 @@ assert.match(result.html,/<script defer src="\.\/recovery-safety\.js\?v=\d+"><\/
 assert.match(result.loader,/mobile-runtime-gate-v72\.js/);
 assert.match(result.loader,/semantic-observer-guard-v71\.js/);
 assert.match(result.loader,/mdc-pdf-import-v136\.js/);
+// The visible build uses the same release declaration as the updater.
+const buildBadgeScript = [...result.html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .find(match => match[1].includes('treasuryReleaseProofV288'))?.[1];
+assert.ok(buildBadgeScript, 'visible build badge is present after bundling');
+const releaseBuild = result.html.match(/name="treasury-build" content="(\d+)"/)?.[1];
+assert.ok(releaseBuild, 'release build is present after bundling');
+for (const build of [releaseBuild, String(Number(releaseBuild) + 1)]) {
+  const badge = {style:{}};
+  let element;
+  const document = {
+    readyState:'complete',
+    querySelector(selector) {
+      assert.equal(selector,'meta[name="treasury-build"]');
+      return {content:build};
+    },
+    getElementById(id) { return id === 'treasuryReleaseProofV288' ? element : null; },
+    createElement() { return badge; },
+    body:{appendChild(node) { element=node; }},
+    addEventListener() {}
+  };
+  vm.runInNewContext(buildBadgeScript,{document,window:{addEventListener(){}}});
+  assert.ok(badge.textContent.startsWith('BUILD '+build+' |'));
+}
 // Actual bundled finance-model APIs match standalone execution on synthetic data.
 const ledger=groups.find(g=>g.id==='ledger');
 function run(combined){

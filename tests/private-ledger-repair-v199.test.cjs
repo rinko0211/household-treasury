@@ -125,3 +125,67 @@ test('reference-only receipt requires a prior counted allowance',()=>{
    /既存個人費/);
  assert.equal(e.saved,0);
 });
+
+function wifeReferenceFixture(){
+ const e=setup();
+ const base={purchase_date:'2026-11-15',original_amount:1234,
+   billing_month:'2026-12',card_master_id:'synthetic-card',personal_owner_v193:'wife',
+   expense_bucket_v193:'PERSONAL',count_in_spending:false,reference_only_v200:true,
+   wife_card_claim_preserved_v205:true};
+ const old={...base,purchase_id:'synthetic:receipt',card:'JAL/DC系',
+   merchant_raw:'Synthetic Store receipt',source_file:'synthetic-receipt.csv',
+   source_cash_expense_id:'synthetic:cash',receipt_reconciliation_pending:true};
+ const canonical={...base,purchase_id:'synthetic:statement',card:'MUFG/DC/JAL',
+   merchant_raw:'SYNTH STORE',source_file:'synthetic-pdf.csv',
+   mdc_import_v144:true,pdf_card_identity:'synthetic-card-id'};
+ e.state.purchaseEvents.push(old,canonical);
+ // An unrelated legacy cash record must not obstruct this narrowly scoped change.
+ e.state.cashExpenses=[{id:'unrelated',reconciliation_status:'ABSORBED_DUPLICATE'}];
+ const toRef=x=>({id:x.purchase_id,date:x.purchase_date,amount:x.original_amount,
+   merchant:x.merchant_raw,card:x.card,source_file:x.source_file,
+   card_master_id:x.card_master_id,billing_month:x.billing_month});
+ const p={format:fmt,entries:[{op:'suppress_wife_reference_duplicate',
+   duplicate:toRef(old),canonical:toRef(canonical)}]};
+ return {e,p,old,canonical};
+}
+test('wife reference duplicates: only old purchase is suppressed, canonical and other state preserved',()=>{
+ const {e,p,old,canonical}=wifeReferenceFixture();
+ const before=structuredClone(e.state),a=e.win.householdPrivateLedgerRepairV199;
+ const preview=a.plan(e.state,p);
+ assert.equal(preview.changed,1);
+ assert.equal(preview.total,0);
+ assert.deepEqual(e.state,before);
+ a.apply(p);
+ const after=e.state;
+ for(const k of Object.keys(before))if(k!=='purchaseEvents')assert.deepEqual(after[k],before[k]);
+ const oldAfter=after.purchaseEvents.find(x=>x.purchase_id===old.purchase_id);
+ assert.equal(oldAfter.reconciliation_status,'ABSORBED_DUPLICATE');
+ assert.equal(oldAfter.absorbed_into_purchase_id,canonical.purchase_id);
+ assert.equal(oldAfter.count_in_spending,false);
+ assert.equal(oldAfter.reference_only_v200,false);
+ assert.equal(oldAfter.wife_card_claim_preserved_v205,false);
+ assert.equal(oldAfter.receipt_reconciliation_pending,false);
+ assert.deepEqual(after.purchaseEvents.filter(x=>x.purchase_id!==old.purchase_id),
+   before.purchaseEvents.filter(x=>x.purchase_id!==old.purchase_id));
+ assert.equal(a.apply(p).alreadyApplied,true);
+ assert.equal(e.saved,1);
+});
+test('wife reference duplicates: reject changed amounts, source, card, repeated identity or existing settlement',()=>{
+ const attacks=[
+   ({old})=>{old.original_amount=1235},
+   ({canonical})=>{canonical.source_file='unexpected.csv'},
+   ({canonical})=>{canonical.card_master_id='different-card'},
+   ({e,old})=>{e.state.purchaseEvents.push(structuredClone(old))},
+   ({e,old})=>{e.state.cardSettlements[0].purchase_ids.push(old.purchase_id)},
+   ({old})=>{old.count_in_spending=true},
+   ({old})=>{old.mdc_import_v144=true}
+ ];
+ for(const mutate of attacks){
+  const f=wifeReferenceFixture();mutate(f);
+  const before=structuredClone(f.e.state);
+  assert.throws(()=>f.e.win.householdPrivateLedgerRepairV199.apply(f.p));
+  assert.deepEqual(f.e.state,before);
+  assert.equal(f.e.saved,0);
+  assert.equal(f.e.snapshots,0);
+ }
+});

@@ -68,6 +68,57 @@ function plan(input,patch){
      s.purchase_ids=[...new Set(s.purchase_ids.map(id=>id===dupe.purchase_id?canonical.purchase_id:id))];
    }
    changed++;total+=Number(entry.duplicate.amount);
+  }else if(entry.op==='suppress_wife_reference_duplicate'){
+   // A user-confirmed receipt and a formal statement may have different merchant labels.
+   // Require exact individual identities and the same card master/date/amount/billing cycle.
+   const refs=[entry.duplicate,entry.canonical];
+   for(const ref of refs){
+    ensurePurchaseRef(ref);
+    assert(typeof ref.source_file==='string'&&ref.source_file&&
+      typeof ref.card_master_id==='string'&&ref.card_master_id&&
+      /^20\d\d-\d\d$/.test(String(ref.billing_month)), '原本の照合情報が不足しています');
+   }
+   const locate=ref=>{
+    const rows=next.purchaseEvents.filter(x=>String(x.purchase_id)===ref.id);
+    assert(rows.length===1,'照合対象のIDが欠落または重複しています');
+    const x=rows[0];
+    assert(exactPurchase(x,ref)&&x.merchant_raw===ref.merchant&&x.card===ref.card&&
+      x.source_file===ref.source_file&&x.card_master_id===ref.card_master_id&&
+      x.billing_month===ref.billing_month&&x.personal_owner_v193==='wife'&&
+      x.expense_bucket_v193==='PERSONAL'&&x.count_in_spending===false&&
+      x.manually_deleted_v192!==true,'参考明細の原本照合に失敗しました');
+    return x;
+   };
+   const dupe=locate(refs[0]),canonical=locate(refs[1]);
+   assert(dupe!==canonical&&dupe.purchase_date===canonical.purchase_date&&
+     amount(dupe.original_amount)===amount(canonical.original_amount)&&
+     dupe.card_master_id===canonical.card_master_id&&dupe.billing_month===canonical.billing_month&&
+     dupe.source_file!==canonical.source_file&&dupe.source_cash_expense_id&&
+     !dupe.mdc_import_v144&&!dupe.pdf_card_identity&&!dupe.mdc_pdf_signature_v168&&
+     canonical.mdc_import_v144===true&&canonical.pdf_card_identity&&
+     canonical.reference_only_v200===true&&canonical.wife_card_claim_preserved_v205===true&&
+     !canonical.reconciliation_status,'手動記録と正式カード明細の照合に失敗しました');
+   assert(!next.cardSettlements.some(s=>Array.isArray(s.purchase_ids)&&s.purchase_ids.includes(dupe.purchase_id)),
+      '旧記録が請求に直接紐づいています。個別照合が必要です');
+   if(dupe.reconciliation_status==='ABSORBED_DUPLICATE'){
+    assert(dupe.absorbed_into_purchase_id===canonical.purchase_id&&
+      dupe.card_statement_purchase_id===canonical.purchase_id&&
+      dupe.reference_only_v200===false&&dupe.wife_card_claim_preserved_v205===false&&
+      dupe.receipt_reconciliation_pending===false,'既存の除外情報が一致しません');
+    continue;
+   }
+   assert(!dupe.reconciliation_status&&dupe.reference_only_v200===true&&
+     dupe.wife_card_claim_preserved_v205===true&&dupe.receipt_reconciliation_pending===true,
+     '旧記録が修正前の状態と異なります');
+   // Preserve both source records. Suppress only the duplicate reference and card claim.
+   dupe.reference_only_v200=false;
+   dupe.wife_card_claim_preserved_v205=false;
+   dupe.receipt_reconciliation_pending=false;
+   dupe.reconciliation_status='ABSORBED_DUPLICATE';
+   dupe.absorbed_into_purchase_id=canonical.purchase_id;
+   dupe.card_statement_purchase_id=canonical.purchase_id;
+   dupe.private_verified_v199=true;
+   changed++; // Both rows were already excluded from expenditure; no spending delta.
   }else if(entry.op==='bank_classification'){
    assert(typeof entry.id==='string'&&date(entry.date)&&Number.isSafeInteger(entry.amount)&&
      entry.amount<0&&['TRANSFER','DEBT_PRINCIPAL'].includes(entry.to),'銀行分類の指定が不正です');

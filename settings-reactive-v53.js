@@ -4,7 +4,7 @@
   const ECON_LABEL={EXPENSE:'支出',INCOME:'収入',TRANSFER:'資金移動',INVESTMENT:'投資',DEBT_PRINCIPAL:'借入元本返済',DEBT_INTEREST:'利息・手数料',UNKNOWN:'未判定'};
   const SPEND_LABEL={NORMAL:'通常費',SPECIAL:'特別費'};
   const ROUTE_LABEL={DIRECT:'口座・現金から直接',CARD:'カード請求に含む',TRACK_ONLY:'管理のみ'};
-  const CAD_LABEL={MONTHLY:'毎月',SEMI_FIXED:'準固定',ANNUAL:'年払い'};
+  const CAD_LABEL={MONTHLY:'毎月',SEMI_FIXED:'年間・指定月',ANNUAL:'年間・年1回',ONCE:'単発',BIMONTHLY:'隔月収入'};
   const SUB_LABEL={ELECTRICITY:'電気',WATER:'水道',GAS:'ガス',MOBILE:'携帯',INTERNET:'インターネット',FUEL:'燃料',MAINTENANCE:'整備',PARKING:'駐車場',TOLL:'高速・ETC',LIFE:'生命保険',AUTO:'自動車保険',DIGITAL:'デジタル',MEMBERSHIP:'会費',CARD_FEE:'カード年会費',CLINIC:'医療機関',DENTAL:'歯科',CONTACTS:'コンタクト',PHARMACY:'薬局',GROCERIES:'食料品',EATING_OUT:'外食',CAFE:'カフェ',LODGING:'宿泊',AIR:'航空',CHILDCARE:'保育',SCHOOL:'学校',OTHER:'その他'};
 
   function categoryDefs(){return window.householdSemanticV47?.CATEGORY_DEFS||{}}
@@ -20,7 +20,11 @@
     const sub=box.querySelector('[data-f-sub]')?.value||'';
     const route=box.querySelector('[data-f-route]')?.value||'DIRECT';
     const semantic=econ==='EXPENSE'?`${SPEND_LABEL[spend]||spend} · ${categoryLabel(cat)}${sub?` > ${subLabel(sub)}`:''}`:(ECON_LABEL[econ]||econ);
-    return{name,text:`${CAD_LABEL[cad]||cad} · ${yen(amount)} · ${semantic} · ${ROUTE_LABEL[route]||route}`};
+    const months=cad==='ANNUAL'?[Number(box.querySelector('[data-f-due-month]')?.value)].filter(Boolean)
+      :cad==='SEMI_FIXED'?[...box.querySelectorAll('[data-f-month]:checked')].map(input=>Number(input.dataset.fMonth)):[];
+    const date=['ONCE','BIMONTHLY'].includes(cad)?box.querySelector('[data-f-date]')?.value:'';
+    const schedule=months.length?months.map(month=>`${month}月`).join('・'):date;
+    return{name,text:`${CAD_LABEL[cad]||cad}${schedule?` ${schedule}`:''} · ${yen(amount)} · ${semantic} · ${ROUTE_LABEL[route]||route}`};
   }
   function updateBox(box){
     if(!box)return;const s=summaryLine(box),summary=box.querySelector('summary');if(!summary)return;

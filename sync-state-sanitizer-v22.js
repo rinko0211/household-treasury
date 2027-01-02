@@ -103,13 +103,13 @@
   injectClassic('./semantic-observer-guard-v71.js?v=185', 'data-household-semantic-observer-guard-v71');
   injectClassic('./cash-card-reclass-v178.js?v=193', 'data-household-cash-card-reclass-v178');
   injectClassic('./card-cash-reclass-v179.js?v=193', 'data-household-card-cash-reclass-v179');
-  injectClassic('./semantic-ui-v48.js?v=301', 'data-household-semantic-ui-v48');
+  injectClassic('./semantic-ui-v48.js?v=308', 'data-household-semantic-ui-v48');
   injectClassic('./semantic-review-stability-v76.js?v=76', 'data-household-semantic-review-stability-v76');
   injectClassic('./card-identity-v51.js?v=51', 'data-household-card-identity-v51');
   injectClassic('./card-forecast-v49.js?v=226', 'data-household-card-forecast-v49');
   // v52 card settings UI retired in v77. Phase 1 household master is the sole card settings owner.
-  injectClassic('./settings-reactive-v53.js?v=53', 'data-household-settings-reactive-v53');
-  injectClassic('./settings-list-integrity-v54.js?v=54', 'data-household-settings-list-integrity-v54');
+  injectClassic('./settings-reactive-v53.js?v=308', 'data-household-settings-reactive-v53');
+  injectClassic('./settings-list-integrity-v54.js?v=308', 'data-household-settings-list-integrity-v54');
   injectClassic('./rakuten-billing-v56.js?v=110', 'data-household-rakuten-billing-v56');
   injectClassic('./card-import-corrections-v73.js?v=114', 'data-household-card-import-corrections-v73');
   injectClassic('./rakuten-enavi-v74.js?v=74', 'data-household-rakuten-enavi-v74');
@@ -134,7 +134,7 @@
   injectClassic('./planning-model-v79.js?v=246', 'data-household-planning-model-v79');
   injectClassic('./planning-ui-v79.js?v=273', 'data-household-planning-ui-v79');
   injectClassic('./planning-model-v80.js?v=225', 'data-household-planning-model-v80');
-  injectClassic('./planning-ui-v80.js?v=246', 'data-household-planning-ui-v80');
+  injectClassic('./planning-ui-v80.js?v=308', 'data-household-planning-ui-v80');
   // v81 is the card-cycle authority and restores bank balances to the planning dashboard.
   injectClassic('./card-cycle-v81.js?v=301', 'data-household-card-cycle-v81');
   // v97 preserves unsaved draft card selections in annual/fixed editors.

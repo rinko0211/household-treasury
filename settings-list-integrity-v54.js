@@ -25,7 +25,7 @@
     const host=$('semanticFixedRowsV48');
     const row=host?.querySelector(`[data-v48-fixed="${CSS.escape(String(id))}"]`);
     if(!row)return;
-    host.prepend(row);
+    row.parentElement.prepend(row);
     row.open=true;
     row.style.outline='2px solid currentColor';
     row.style.outlineOffset='2px';
